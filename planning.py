@@ -775,29 +775,6 @@ def pdvs_detalle(planning, v, desde=None, hasta=None):
     return filas
 
 
-class _UnionFind:
-    """Union-Find mínimo (sin rank, con path compression) -- suficiente
-    para el volumen de este Planning (unos cientos de mercaderistas, no
-    millones de nodos)."""
-
-    def __init__(self):
-        self.padre = {}
-
-    def find(self, x):
-        self.padre.setdefault(x, x)
-        raiz = x
-        while self.padre[raiz] != raiz:
-            raiz = self.padre[raiz]
-        while self.padre[x] != raiz:
-            self.padre[x], x = raiz, self.padre[x]
-        return raiz
-
-    def union(self, a, b):
-        ra, rb = self.find(a), self.find(b)
-        if ra != rb:
-            self.padre[ra] = rb
-
-
 def _ciudad_normalizada(ciudad):
     """None si `ciudad` es basura de tipeo (vacío, o solo puntuación/
     espacios, ej. "." tal cual se vio en producción: "Jose Quiroz" con
@@ -846,22 +823,25 @@ def resumen_por_mercaderista(planning, pendientes, v=None, desde=None, hasta=Non
     coma) en vez de una sola -- sigue siendo informativo sin volver a
     esconder que la persona cubre más de una.
 
-    Identifica a cada mercaderista con un Union-Find sobre NOMBRE
-    normalizado Y dni_asignado -- dos filas del Excel son "la misma
-    persona" si comparten el nombre normalizado O el DNI (o ambos),
-    encadenado transitivamente. Ni el nombre ni el DNI solos alcanzan en
-    este Excel (1 fila tipeada a mano por PDV):
-    - Agrupar solo por DNI partía a "Jose Quiroz" en ~15 filas de 1 PDV
-      porque el DNI traía un typo distinto en cada fila (hallazgo real,
-      2026-09-22).
-    - Agrupar SOLO por nombre (el fix de ese día) resultaba en el problema
-      inverso: si en ALGUNAS filas el nombre también venía escrito
-      distinto pero el DNI sí calzaba con otras filas suyas, esas filas
-      quedaban afuera de su grupo -- "Eddie Macalopu tiene más clientes en
-      el Planning" de lo que mostraba esta tabla (Davor, 2026-09-22).
-    El Union-Find une ambos criterios transitivamente: si la fila A
-    comparte nombre con B, y B comparte DNI con C, las 3 quedan en el
-    mismo grupo aunque A y C no compartan nada directamente entre sí.
+    Identifica a cada mercaderista por `dni_asignado` (en el DNI se confía
+    -- Davor, 2026-11-26) -- dos filas del Excel son "la misma persona" si
+    tienen el mismo DNI, sin importar qué nombre venga tipeado al lado;
+    "sin_asignar" (agrupado por nombre) solo para las filas sin DNI en
+    absoluto.
+
+    Antes (2026-09-22 a 2026-11-26) esto agrupaba con un Union-Find sobre
+    NOMBRE normalizado Y dni_asignado a la vez (mismo nombre O mismo DNI,
+    encadenado transitivamente), para tolerar el typo ocasional de DNI de
+    "Jose Quiroz" (~15 filas de 1 PDV, cada una con un DNI distinto,
+    2026-09-22). Se volvió al DNI solo (Davor, 2026-11-26, hallazgo real):
+    ese Union-Find fusionaba a DOS PERSONAS DISTINTAS en una sola fila
+    cuando el Excel traía, en filas distintas, el mismo DNI equivocado
+    junto al nombre de cada una (ej. 21 filas de "RICARDO HINOSTROZA" con
+    el DNI real de "LESLI PALACIOS RIOS") -- las visitas/ejecuciones reales
+    de ambas terminaban sumadas en una sola fila ("Ricardo" salía con el
+    doble de golpes de los que de verdad hizo). Confiar solo en el DNI
+    evita esa fusión cruzada a costa de volver a fragmentar un DNI mal
+    tipeado -- Davor prefirió ese trade-off.
 
     `ciudad` ya NO agrupa (ver docstring de arriba) -- solo se normaliza
     (mismo criterio de siempre, evita que un espacio/mayúscula de más la
@@ -918,22 +898,12 @@ def resumen_por_mercaderista(planning, pendientes, v=None, desde=None, hasta=Non
     uno de esos días -- "promedio dia: golpes de visita / dias trabajados"
     y lo mismo para ejecución. None si no trabajó ningún día en el
     período."""
-    uf = _UnionFind()
-    for p in planning:
-        nombre_norm = (p.mercaderista_nombre or "").strip().upper()
-        if nombre_norm and p.dni_asignado:
-            uf.union(("nombre", nombre_norm), ("dni", p.dni_asignado))
-        elif nombre_norm:
-            uf.find(("nombre", nombre_norm))
-        elif p.dni_asignado:
-            uf.find(("dni", p.dni_asignado))
-
     def _grupo_persona(p):
+        if p.dni_asignado:
+            return ("dni", p.dni_asignado.strip())
         nombre_norm = (p.mercaderista_nombre or "").strip().upper()
         if nombre_norm:
-            return uf.find(("nombre", nombre_norm))
-        if p.dni_asignado:
-            return uf.find(("dni", p.dni_asignado))
+            return ("nombre", nombre_norm)
         return ("sin_asignar",)
 
     co_lis_pendientes = {p["co_li"] for p in pendientes}
