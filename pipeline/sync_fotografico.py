@@ -230,6 +230,8 @@ def main():
     desde = sys.argv[1] if len(sys.argv) > 1 else _desde_por_defecto()
     desde = dt.date.fromisoformat(desde).isoformat()  # valida formato antes de concatenar en SQL
     df = traer_fotografico(desde)
+    print(f"DEBUG campana_id en crudo: {df['campana_id'].value_counts(dropna=False).to_dict() if 'campana_id' in df.columns else 'SIN COLUMNA campana_id'}")
+    print(f"DEBUG etiquetas Tipo Ejecucion encontradas: {df[df['componente_etiqueta'].str.strip().str.upper().str.startswith('TIPO EJECUCI', na=False)]['componente_valor'].value_counts().to_dict()}")
     resultado = pivotar(df)
     print(f"Pares visita+categoría resueltos: {len(resultado)} ({int(resultado['con_ejecucion'].sum())} con ejecución)")
     filas = preparar_filas(resultado)
