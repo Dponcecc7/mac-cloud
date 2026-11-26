@@ -73,6 +73,18 @@ CAMPANAS_CRITERIO_TIPO_EJECUCION = {987}
 VALORES_TIPO_EJECUCION_CON_EJECUCION = {"CAMBIO POP", "SE CAMBIO/REPUSO VENTANA", "EMBOLSADO"}
 
 
+def _tiene_ejecucion_valida(valor):
+    """True si ALGUNA de las opciones elegidas en "TIPO EJECUCIÓN" (el campo
+    es multiselección, Athena las junta separadas por "|") está en
+    VALORES_TIPO_EJECUCION_CON_EJECUCION -- Davor, 2026-11-26, hallazgo
+    real: comparar el texto completo dejaba afuera cualquier combinación
+    que SÍ incluía una opción válida."""
+    if pd.isna(valor):
+        return False
+    opciones = {o.strip().upper() for o in str(valor).split("|")}
+    return bool(opciones & VALORES_TIPO_EJECUCION_CON_EJECUCION)
+
+
 def _es_fachada_despues(etiqueta):
     # Davor, 2026-10-30: "sería las que trae FOTO DESPUES FACHADA" -- a
     # diferencia de Cuidado Femenino/Adulto, NO hay variante "Antes" en
@@ -119,9 +131,21 @@ def pivotar(df):
     # "Tipo Ejecución" -- drop_duplicates sobre el df completo para no
     # depender de que esa etiqueta puntual haya llegado).
     es_tipo_ejecucion = df["componente_etiqueta"].apply(_es_tipo_ejecucion)
-    tipo_ejecucion_por_visita = (
-        df[es_tipo_ejecucion].drop_duplicates(subset=["visita_id"]).set_index("visita_id")["componente_valor"]
-    )
+    filas_tipo_ejecucion = df[es_tipo_ejecucion].drop_duplicates(subset=["visita_id"])
+    tipo_ejecucion_por_visita = filas_tipo_ejecucion.set_index("visita_id")["componente_valor"]
+    # Contexto (PDV/fecha/usuario) de la fila de "TIPO EJECUCIÓN" misma --
+    # hace falta aparte del "contexto" de más abajo (armado solo a partir de
+    # las etiquetas Antes/Despues Cuidado Femenino/Adulto) porque, para la
+    # campaña 987, una visita puede responder "TIPO EJECUCIÓN" SIN tener
+    # ninguna foto Antes/Despues de Cuidado Femenino/Adulto (hallazgo real,
+    # Davor 2026-11-26: en el Excel de esa campaña categoria1/categoria2
+    # vienen como "GENERAL", no "Cuidado Femenino"/"Cuidado del Adulto") --
+    # sin esto esa visita nunca generaba NINGUNA fila (categoria/lado salían
+    # None, dropna la descartaba) y "con ejecución" se perdía entera, no
+    # solo el criterio: ver bloque "visitas sin categoria" más abajo.
+    contexto_tipo_ejecucion = filas_tipo_ejecucion.set_index("visita_id")[
+        ["punto_venta_id", "fecha", "dni_usuario", "nombre_usuario", "actividad_id"]
+    ]
     campana_por_visita = (
         df.drop_duplicates(subset=["visita_id"]).set_index("visita_id")["campana_id"]
         if "campana_id" in df.columns else pd.Series(dtype=object)
@@ -170,15 +194,34 @@ def pivotar(df):
     usa_tipo_ejecucion = campana_de_fila_num.isin(CAMPANAS_CRITERIO_TIPO_EJECUCION)
     if usa_tipo_ejecucion.any():
         tipo_ejecucion_de_fila = resultado["visita_id"].map(tipo_ejecucion_por_visita)
-
-        def _tiene_ejecucion_valida(valor):
-            if pd.isna(valor):
-                return False
-            opciones = {o.strip().upper() for o in str(valor).split("|")}
-            return bool(opciones & VALORES_TIPO_EJECUCION_CON_EJECUCION)
-
         con_ejecucion_por_tipo = tipo_ejecucion_de_fila.apply(_tiene_ejecucion_valida)
         resultado.loc[usa_tipo_ejecucion, "con_ejecucion"] = con_ejecucion_por_tipo[usa_tipo_ejecucion]
+
+    # Visitas de campaña 987 con "TIPO EJECUCIÓN" respondido pero SIN
+    # ninguna fila Antes/Despues de categoría (ver comentario de
+    # contexto_tipo_ejecucion más arriba) -- hallazgo real: Giovanna tenía
+    # 203 relevos reales en la app de campo (columna RELEVO = "SI SE HIZO
+    # EJECUCIÓN") pero solo ~70 llegaban a `resultado`, porque la enorme
+    # mayoría de sus visitas nunca generan fila Cuidado Femenino/Adulto.
+    # Se agregan acá como categoria "GENERAL" (mismo nombre que usa el
+    # Excel de esa campaña para categoria1/categoria2) -- sin URLs de foto
+    # (esa visita no tiene Antes/Despues de ninguna categoría conocida, así
+    # que no hay nada que enlazar).
+    if "campana_id" in df.columns and len(contexto_tipo_ejecucion):
+        campana_por_visita_num = pd.to_numeric(campana_por_visita, errors="coerce")
+        visitas_987_con_tipo = [
+            vid for vid in tipo_ejecucion_por_visita.index
+            if campana_por_visita_num.get(vid) in CAMPANAS_CRITERIO_TIPO_EJECUCION
+        ]
+        visitas_ya_en_resultado = set(resultado["visita_id"]) if len(resultado) else set()
+        faltantes = [vid for vid in visitas_987_con_tipo if vid not in visitas_ya_en_resultado]
+        if faltantes:
+            filas_nuevas = contexto_tipo_ejecucion.loc[faltantes].reset_index()
+            filas_nuevas["categoria"] = "GENERAL"
+            filas_nuevas["con_ejecucion"] = [
+                _tiene_ejecucion_valida(tipo_ejecucion_por_visita.get(vid)) for vid in faltantes
+            ]
+            resultado = pd.concat([resultado, filas_nuevas], ignore_index=True)
 
     resultado["foto_antes_url"] = resultado.apply(
         lambda f: url_por_lado.get((f["visita_id"], f["categoria"], "ANTES")), axis=1
