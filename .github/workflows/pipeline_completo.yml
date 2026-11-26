@@ -13,6 +13,10 @@ on:
         description: "Días hacia atrás a re-sincronizar a Postgres Y a reprocesar en el motor de clasificación (normal = 10; usar más solo para un re-sync/reproceso manual amplio, ej. tras corregir una regla de clasificación -- 2026-09-14: ahora también ensancha DIAS_REPROCESO en motor_clasificacion.py, no solo la sincronización de visitas)"
         required: false
         default: "10"
+      dias_fotografico:
+        description: "Días hacia atrás a re-sincronizar ejecución fotográfica (antes/despues) a Postgres (normal = 15; usar más solo para un backfill manual amplio -- 2026-11-26: hallazgo real, con el default de 15 quedaban días enteros del mes sin sincronizar, ej. Giovanna con 203 relevos reales en la app pero solo 52 en Postgres)"
+        required: false
+        default: "15"
 
 jobs:
   pipeline:
@@ -48,4 +52,5 @@ jobs:
           ATHENA_S3_STAGING: ${{ secrets.ATHENA_S3_STAGING }}
           AWS_REGION: ${{ secrets.AWS_REGION }}
           VENTANA_DIAS_VISITAS: ${{ github.event.inputs.dias_visitas || '10' }}
+          VENTANA_DIAS_FOTOGRAFICO: ${{ github.event.inputs.dias_fotografico || '15' }}
         run: python pipeline/pipeline_completo.py
