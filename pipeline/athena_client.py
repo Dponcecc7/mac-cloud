@@ -320,13 +320,22 @@ def traer_fotografico(desde):
 
     Devuelve una fila por (visita_id, componente_etiqueta) -- SIN pivotar
     todavía (eso lo hace sync_fotografico.py, que necesita agrupar por
-    categoría)."""
+    categoría).
+
+    `campana_id` (Davor, 2026-11-26) -- se agrega para poder decidir el
+    criterio de "con ejecución" POR CAMPAÑA en sync_fotografico.py::
+    pivotar() (campaña 987: por "TIPO EJECUCIÓN"; 924/998: el criterio de
+    siempre, foto Antes y Después) -- ver CAMPANA_ID_A_TIPO_NEGOCIO más
+    arriba, mismo campo que ya usa dim_lf_general_visitas. "TIPO EJECUCIÓN"
+    (Davor: 1 solo valor por visita, no por categoría) se agrega al WHERE
+    junto a las etiquetas de fotos -- mismo módulo "antes y después",
+    componente nuevo."""
     conn = conectar()
     cursor = conn.cursor()
     actividades_sql = ",".join(str(a) for a in ACTIVIDADES_FOTOGRAFICO)
     query = f"""
         SELECT visita_id, punto_venta_id, dni_usuario, nombre_usuario, fecha,
-               actividad_id, componente_etiqueta, componente_valor
+               actividad_id, campana_id, componente_etiqueta, componente_valor
         FROM livetradebi.dim_lf_general_fotografico_antes_despues
         WHERE cliente_id = {CLIENTE_ID}
           AND actividad_id IN ({actividades_sql})
@@ -335,7 +344,8 @@ def traer_fotografico(desde):
                OR LOWER(componente_etiqueta) LIKE LOWER('Despu_s Exhibición Cuidado Femenino%')
                OR LOWER(componente_etiqueta) LIKE LOWER('Antes Exhibición Cuidado del Adulto%')
                OR LOWER(componente_etiqueta) LIKE LOWER('Despu_s Exhibición Cuidado del Adulto%')
-               OR LOWER(componente_etiqueta) LIKE LOWER('Foto Despu_s Fachada%'))
+               OR LOWER(componente_etiqueta) LIKE LOWER('Foto Despu_s Fachada%')
+               OR LOWER(componente_etiqueta) LIKE LOWER('Tipo Ejecución%'))
     """
     print("Consultando Athena (fotográfico antes/despues)...")
     df = cursor.execute(query).as_pandas()

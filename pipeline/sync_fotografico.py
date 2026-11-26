@@ -58,6 +58,21 @@ def _lado(etiqueta):
     return None
 
 
+def _es_tipo_ejecucion(etiqueta):
+    return etiqueta.strip().upper().startswith("TIPO EJECUCI")
+
+
+# Campaña 987 (Davor, 2026-11-26): "con ejecución" para esa campaña deja de
+# depender de las fotos Antes/Después -- pasa a depender ÚNICAMENTE de la
+# respuesta de "TIPO EJECUCIÓN" de la visita (1 sola respuesta por visita,
+# no por categoría -- "por mientras dejemos solo el general", sin separar
+# Nosotras/TENA con este criterio todavía). Las campañas 924 y 998 (y
+# cualquier otra) NO cambian -- siguen con el criterio de siempre (foto
+# Antes Y Después, ver pivotar()).
+CAMPANAS_CRITERIO_TIPO_EJECUCION = {987}
+VALORES_TIPO_EJECUCION_CON_EJECUCION = {"CAMBIO POP", "SE CAMBIO/REPUSO VENTANA", "EMBOLSADO"}
+
+
 def _es_fachada_despues(etiqueta):
     # Davor, 2026-10-30: "sería las que trae FOTO DESPUES FACHADA" -- a
     # diferencia de Cuidado Femenino/Adulto, NO hay variante "Antes" en
@@ -70,11 +85,16 @@ def _es_fachada_despues(etiqueta):
 
 def pivotar(df):
     """Devuelve una fila por (visita_id, categoria) con con_ejecucion
-    resuelto (True si hay foto Antes Y foto Despues -- cualquier variante
-    numerada de Despues cuenta -- ambas con valor no vacío), más las URLs
-    de las fotos (Davor, 2026-10-30: "link para ver la foto del antes,
-    despues y fachada de la última ejecución") -- cualquiera de las
-    variantes si hay más de una por lado, no se pidió distinguir cuál."""
+    resuelto -- True si hay foto Antes Y foto Despues (cualquier variante
+    numerada de Despues cuenta, ambas con valor no vacío), SALVO para la
+    campaña 987 (ver CAMPANAS_CRITERIO_TIPO_EJECUCION): ahí con_ejecucion
+    se resuelve por la respuesta de "TIPO EJECUCIÓN" de la visita en vez de
+    por fotos (Davor, 2026-11-26) -- "Tipo Ejecución" es 1 sola respuesta
+    por visita (no por categoría), así que se aplica igual a TODAS las
+    categorías de esa visita_id. Además de con_ejecucion, trae las URLs de
+    las fotos (Davor, 2026-10-30: "link para ver la foto del antes, despues
+    y fachada de la última ejecución") -- cualquiera de las variantes si
+    hay más de una por lado, no se pidió distinguir cuál."""
     if not len(df):
         return pd.DataFrame(columns=[
             "visita_id", "punto_venta_id", "fecha", "categoria", "con_ejecucion",
@@ -91,7 +111,23 @@ def pivotar(df):
         df[es_fachada].drop_duplicates(subset=["visita_id"]).set_index("visita_id")["componente_valor"]
     )
 
-    df = df[~es_fachada].copy()
+    # "TIPO EJECUCIÓN" (Davor, 2026-11-26) -- se extrae ACÁ, antes del
+    # dropna(["categoria","lado"]) de más abajo que la descartaría igual
+    # (_categoria()/_lado() devuelven None para esta etiqueta, no es
+    # Antes/Despues de ninguna categoría). campana_por_visita: de qué
+    # campaña es cada visita_id (viene en TODAS las filas, no solo en la de
+    # "Tipo Ejecución" -- drop_duplicates sobre el df completo para no
+    # depender de que esa etiqueta puntual haya llegado).
+    es_tipo_ejecucion = df["componente_etiqueta"].apply(_es_tipo_ejecucion)
+    tipo_ejecucion_por_visita = (
+        df[es_tipo_ejecucion].drop_duplicates(subset=["visita_id"]).set_index("visita_id")["componente_valor"]
+    )
+    campana_por_visita = (
+        df.drop_duplicates(subset=["visita_id"]).set_index("visita_id")["campana_id"]
+        if "campana_id" in df.columns else pd.Series(dtype=object)
+    )
+
+    df = df[~es_fachada & ~es_tipo_ejecucion].copy()
     df["categoria"] = df["componente_etiqueta"].apply(_categoria)
     df["lado"] = df["componente_etiqueta"].apply(_lado)
     df = df.dropna(subset=["categoria", "lado"])
@@ -111,6 +147,21 @@ def pivotar(df):
         .set_index(["visita_id", "categoria"])[["punto_venta_id", "fecha", "dni_usuario", "nombre_usuario", "actividad_id"]]
     )
     resultado = contexto.join(con_ejecucion.rename("con_ejecucion")).reset_index()
+
+    # Override por campaña 987 -- reemplaza con_ejecucion (el de fotos) por
+    # el de "TIPO EJECUCIÓN" para TODAS las filas (cualquier categoría) de
+    # una visita_id de esa campaña. Visita sin respuesta de Tipo Ejecución
+    # (NaN) -- con_ejecucion=False, no se asume nada.
+    campana_de_fila = resultado["visita_id"].map(campana_por_visita)
+    campana_de_fila_num = pd.to_numeric(campana_de_fila, errors="coerce")
+    usa_tipo_ejecucion = campana_de_fila_num.isin(CAMPANAS_CRITERIO_TIPO_EJECUCION)
+    if usa_tipo_ejecucion.any():
+        tipo_ejecucion_de_fila = resultado["visita_id"].map(tipo_ejecucion_por_visita)
+        con_ejecucion_por_tipo = (
+            tipo_ejecucion_de_fila.astype(str).str.strip().str.upper().isin(VALORES_TIPO_EJECUCION_CON_EJECUCION)
+        )
+        resultado.loc[usa_tipo_ejecucion, "con_ejecucion"] = con_ejecucion_por_tipo[usa_tipo_ejecucion]
+
     resultado["foto_antes_url"] = resultado.apply(
         lambda f: url_por_lado.get((f["visita_id"], f["categoria"], "ANTES")), axis=1
     )
