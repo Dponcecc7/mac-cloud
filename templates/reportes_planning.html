@@ -499,12 +499,12 @@
             <th class="th-ordenable" onclick="ordenarPor('mercaderista-visitas', 'visitas')" data-numerico>Visitas (golpes) <span class="flecha-orden" id="flecha-mercaderista-visitas-visitas"></span></th>
             <th class="th-ordenable" onclick="ordenarPor('mercaderista-visitas', 'conejgeneral')" data-numerico>Con ejecución (General) <span class="flecha-orden" id="flecha-mercaderista-visitas-conejgeneral"></span></th>
             <th class="th-ordenable" onclick="ordenarPor('mercaderista-visitas', 'ejgeneral')" data-numerico>% Ejecución (General) <span class="flecha-orden" id="flecha-mercaderista-visitas-ejgeneral"></span></th>
+            <th class="th-ordenable" onclick="ordenarPor('mercaderista-visitas', 'promvisitasdia')" data-numerico>Promedio Visitas/Día <span class="flecha-orden" id="flecha-mercaderista-visitas-promvisitasdia"></span></th>
+            <th class="th-ordenable" onclick="ordenarPor('mercaderista-visitas', 'promejecuciondia')" data-numerico>Promedio Ejecución/Día <span class="flecha-orden" id="flecha-mercaderista-visitas-promejecuciondia"></span></th>
             <th class="th-ordenable" onclick="ordenarPor('mercaderista-visitas', 'conejnosotras')" data-numerico>Con ejecución (Nosotras) <span class="flecha-orden" id="flecha-mercaderista-visitas-conejnosotras"></span></th>
             <th class="th-ordenable" onclick="ordenarPor('mercaderista-visitas', 'ejnosotras')" data-numerico>% Ejecución (Nosotras) <span class="flecha-orden" id="flecha-mercaderista-visitas-ejnosotras"></span></th>
             <th class="th-ordenable" onclick="ordenarPor('mercaderista-visitas', 'conejtena')" data-numerico>Con ejecución (TENA) <span class="flecha-orden" id="flecha-mercaderista-visitas-conejtena"></span></th>
             <th class="th-ordenable" onclick="ordenarPor('mercaderista-visitas', 'ejtena')" data-numerico>% Ejecución (TENA) <span class="flecha-orden" id="flecha-mercaderista-visitas-ejtena"></span></th>
-            <th class="th-ordenable" onclick="ordenarPor('mercaderista-visitas', 'promvisitasdia')" data-numerico>Promedio Visitas/Día <span class="flecha-orden" id="flecha-mercaderista-visitas-promvisitasdia"></span></th>
-            <th class="th-ordenable" onclick="ordenarPor('mercaderista-visitas', 'promejecuciondia')" data-numerico>Promedio Ejecución/Día <span class="flecha-orden" id="flecha-mercaderista-visitas-promejecuciondia"></span></th>
           </tr>
           {% for m in por_mercaderista %}
           <tr data-orden-mercaderista="{{ (m.mercaderista or '')|upper }}" data-orden-dni="{{ m.dni or '' }}" data-orden-ciudad="{{ (m.ciudad or '')|upper }}" data-orden-visitas="{{ m.visitas }}" data-orden-conejgeneral="{{ m.visitas_con_ejecucion }}" data-orden-ejgeneral="{{ m.pct_ejecucion_visitas if m.pct_ejecucion_visitas is not none else -1 }}" data-orden-conejnosotras="{{ m.visitas_con_ejecucion_nosotras }}" data-orden-ejnosotras="{{ m.pct_ejecucion_visitas_nosotras if m.pct_ejecucion_visitas_nosotras is not none else -1 }}" data-orden-conejtena="{{ m.visitas_con_ejecucion_tena }}" data-orden-ejtena="{{ m.pct_ejecucion_visitas_tena if m.pct_ejecucion_visitas_tena is not none else -1 }}" data-orden-promvisitasdia="{{ m.promedio_visitas_dia if m.promedio_visitas_dia is not none else -1 }}" data-orden-promejecuciondia="{{ m.promedio_ejecucion_dia if m.promedio_ejecucion_dia is not none else -1 }}">
@@ -514,12 +514,12 @@
             <td>{{ m.visitas }}</td>
             <td>{{ m.visitas_con_ejecucion }}</td>
             <td {{ 'class=celda-cero' if m.pct_ejecucion_visitas is not none and m.pct_ejecucion_visitas < 50 else '' }}>{{ (m.pct_ejecucion_visitas ~ '%') if m.pct_ejecucion_visitas is not none else '—' }}</td>
+            <td>{{ m.promedio_visitas_dia if m.promedio_visitas_dia is not none else '—' }}</td>
+            <td>{{ m.promedio_ejecucion_dia if m.promedio_ejecucion_dia is not none else '—' }}</td>
             <td>{{ m.visitas_con_ejecucion_nosotras }}</td>
             <td {{ 'class=celda-cero' if m.pct_ejecucion_visitas_nosotras is not none and m.pct_ejecucion_visitas_nosotras < 50 else '' }}>{{ (m.pct_ejecucion_visitas_nosotras ~ '%') if m.pct_ejecucion_visitas_nosotras is not none else '—' }}</td>
             <td>{{ m.visitas_con_ejecucion_tena }}</td>
             <td {{ 'class=celda-cero' if m.pct_ejecucion_visitas_tena is not none and m.pct_ejecucion_visitas_tena < 50 else '' }}>{{ (m.pct_ejecucion_visitas_tena ~ '%') if m.pct_ejecucion_visitas_tena is not none else '—' }}</td>
-            <td>{{ m.promedio_visitas_dia if m.promedio_visitas_dia is not none else '—' }}</td>
-            <td>{{ m.promedio_ejecucion_dia if m.promedio_ejecucion_dia is not none else '—' }}</td>
           </tr>
           {% endfor %}
         </table>
