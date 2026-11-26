@@ -152,14 +152,32 @@ def pivotar(df):
     # el de "TIPO EJECUCIÓN" para TODAS las filas (cualquier categoría) de
     # una visita_id de esa campaña. Visita sin respuesta de Tipo Ejecución
     # (NaN) -- con_ejecucion=False, no se asume nada.
+    #
+    # Davor, 2026-11-26 (hallazgo real contra datos de producción): el
+    # campo es MULTISELECCIÓN -- Athena trae varias opciones juntas
+    # separadas por " | " (ej. "SE CAMBIO/REPUSO VENTANA | EMBOLSADO", o
+    # "SE MANTIENE EXHIBICIÓN | CAMBIO POP | SE CAMBIO/REPUSO VENTANA"), no
+    # siempre un solo valor exacto. Comparar el texto COMPLETO contra el set
+    # de valores válidos (como se hacía antes) dejaba afuera cualquier
+    # combinación que SÍ incluía una opción válida -- "Con ejecución
+    # (General)" bajaba de más (3567 -> 3150 en una corrida real) porque
+    # cientos de filas con ejecución real quedaban marcadas False solo por
+    # venir acompañadas de otra opción en la misma respuesta. Ahora se
+    # separa por "|" y basta con que CUALQUIERA de las opciones elegidas
+    # esté en VALORES_TIPO_EJECUCION_CON_EJECUCION.
     campana_de_fila = resultado["visita_id"].map(campana_por_visita)
     campana_de_fila_num = pd.to_numeric(campana_de_fila, errors="coerce")
     usa_tipo_ejecucion = campana_de_fila_num.isin(CAMPANAS_CRITERIO_TIPO_EJECUCION)
     if usa_tipo_ejecucion.any():
         tipo_ejecucion_de_fila = resultado["visita_id"].map(tipo_ejecucion_por_visita)
-        con_ejecucion_por_tipo = (
-            tipo_ejecucion_de_fila.astype(str).str.strip().str.upper().isin(VALORES_TIPO_EJECUCION_CON_EJECUCION)
-        )
+
+        def _tiene_ejecucion_valida(valor):
+            if pd.isna(valor):
+                return False
+            opciones = {o.strip().upper() for o in str(valor).split("|")}
+            return bool(opciones & VALORES_TIPO_EJECUCION_CON_EJECUCION)
+
+        con_ejecucion_por_tipo = tipo_ejecucion_de_fila.apply(_tiene_ejecucion_valida)
         resultado.loc[usa_tipo_ejecucion, "con_ejecucion"] = con_ejecucion_por_tipo[usa_tipo_ejecucion]
 
     resultado["foto_antes_url"] = resultado.apply(
@@ -230,8 +248,6 @@ def main():
     desde = sys.argv[1] if len(sys.argv) > 1 else _desde_por_defecto()
     desde = dt.date.fromisoformat(desde).isoformat()  # valida formato antes de concatenar en SQL
     df = traer_fotografico(desde)
-    print(f"DEBUG campana_id en crudo: {df['campana_id'].value_counts(dropna=False).to_dict() if 'campana_id' in df.columns else 'SIN COLUMNA campana_id'}")
-    print(f"DEBUG etiquetas Tipo Ejecucion encontradas: {df[df['componente_etiqueta'].str.strip().str.upper().str.startswith('TIPO EJECUCI', na=False)]['componente_valor'].value_counts().to_dict()}")
     resultado = pivotar(df)
     print(f"Pares visita+categoría resueltos: {len(resultado)} ({int(resultado['con_ejecucion'].sum())} con ejecución)")
     filas = preparar_filas(resultado)
