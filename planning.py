@@ -563,6 +563,21 @@ def _golpes_visita_por_dni(v):
     return dedup.groupby("dni").size().to_dict()
 
 
+def _fechas_trabajadas_por_dni(v):
+    """Días DISTINTOS en que esa persona salió a campo (al menos 1 visita
+    real ese día, sin importar a cuántos PDVs) -- Davor, 2026-11-26:
+    "promedio dia: golpes de visita / dias trabajados". Devuelve SETS de
+    fecha (no solo el conteo) para poder unir las variantes de DNI de un
+    mismo grupo sin contar 2 veces un día que por error quedó repartido
+    entre 2 variantes."""
+    if not len(v):
+        return {}
+    por_dni = {}
+    for dni, fecha in zip(v["dni"], v["fecha_inicio"]):
+        por_dni.setdefault(dni, set()).add(fecha)
+    return por_dni
+
+
 def golpes_ejecucion_por_dni_y_marca(dnis, desde, hasta):
     """Por DNI del USUARIO que ejecutó (no por PDV de la cartera asignada --
     ver _golpes_visita_por_dni()): golpes con ejecución fotográfica
@@ -894,7 +909,15 @@ def resumen_por_mercaderista(planning, pendientes, v=None, desde=None, hasta=Non
     puede no ser exactamente el que quedó tipeado en el Planning. `v`:
     DataFrame de visitas del mismo período (visitas_tradicional()/
     _cargar_visitas()), ya lo calculaba cada llamador antes de este cambio
-    -- None/vacío deja visitas en 0."""
+    -- None/vacío deja visitas en 0.
+
+    `dias_trabajados`/`promedio_visitas_dia`/`promedio_ejecucion_dia`
+    (Davor, 2026-11-26, "solo en esta tabla"): días DISTINTOS en que la
+    persona salió a campo (ver _fechas_trabajadas_por_dni()), y el
+    promedio de golpes de visita / golpes con ejecución (general) por cada
+    uno de esos días -- "promedio dia: golpes de visita / dias trabajados"
+    y lo mismo para ejecución. None si no trabajó ningún día en el
+    período."""
     uf = _UnionFind()
     for p in planning:
         nombre_norm = (p.mercaderista_nombre or "").strip().upper()
@@ -953,6 +976,7 @@ def resumen_por_mercaderista(planning, pendientes, v=None, desde=None, hasta=Non
     pdvs_ejecutados = pdvs_con_ejecucion_fotografica(todos_co_lis, desde, hasta) if desde and hasta else set()
     golpes_visita_por_dni = _golpes_visita_por_dni(v) if v is not None else {}
     golpes_ejecucion_por_dni = golpes_ejecucion_por_dni_y_marca(todos_dnis, desde, hasta)
+    fechas_trabajadas_por_dni = _fechas_trabajadas_por_dni(v) if v is not None else {}
 
     filas = []
     for grupo in conteo.values():
@@ -970,6 +994,9 @@ def resumen_por_mercaderista(planning, pendientes, v=None, desde=None, hasta=Non
             if d:
                 for k in golpes_marca:
                     golpes_marca[k] += d.get(k, 0)
+        dias_trabajados = len(set().union(*(
+            fechas_trabajadas_por_dni.get(d, set()) for d in grupo["dnis"].keys()
+        ))) if grupo["dnis"] else 0
         filas.append({
             "mercaderista": nombre_principal or "(Sin asignar)", "ciudad": ", ".join(sorted(grupo["ciudades"].values())),
             "mercado": mercado_str,
@@ -985,6 +1012,9 @@ def resumen_por_mercaderista(planning, pendientes, v=None, desde=None, hasta=Non
             "pct_ejecucion_visitas_nosotras": round(golpes_marca["nosotras"] / visitas * 100, 1) if visitas else None,
             "visitas_con_ejecucion_tena": golpes_marca["tena"],
             "pct_ejecucion_visitas_tena": round(golpes_marca["tena"] / visitas * 100, 1) if visitas else None,
+            "dias_trabajados": dias_trabajados,
+            "promedio_visitas_dia": round(visitas / dias_trabajados, 1) if dias_trabajados else None,
+            "promedio_ejecucion_dia": round(golpes_marca["general"] / dias_trabajados, 1) if dias_trabajados else None,
         })
     filas.sort(key=lambda f: f["mercaderista"])
     return filas
