@@ -198,7 +198,7 @@
               <th class="th-ordenable" style="width:10%" onclick="ordenarPor('supervisor')">Supervisor <span class="flecha-orden" id="flecha-supervisor"></span></th>
               <th class="th-ordenable" style="width:6%" onclick="ordenarPor('ciudad')">Ciudad <span class="flecha-orden" id="flecha-ciudad"></span></th>
               <th class="th-ordenable" style="width:7%" onclick="ordenarPor('rol')">Rol <span class="flecha-orden" id="flecha-rol"></span></th>
-              <th class="th-ordenable" style="width:6%" onclick="ordenarPor('canal_hoy')">Canal hoy <span class="flecha-orden" id="flecha-canal_hoy"></span></th>
+              {% if vista == 'reporte' %}<th class="th-ordenable" style="width:6%" onclick="ordenarPor('canal_hoy')">Canal hoy <span class="flecha-orden" id="flecha-canal_hoy"></span></th>{% endif %}
               <th class="th-ordenable" style="width:10%" onclick="ordenarPor('mercaderista')">Mercaderista <span class="flecha-orden" id="flecha-mercaderista"></span></th>
               <th class="th-ordenable" style="width:5.5%" onclick="ordenarPor('entrada_prog')">Entrada prog. <span class="flecha-orden" id="flecha-entrada_prog"></span></th>
               <th class="th-ordenable" style="width:5.5%" onclick="ordenarPor('entrada_real')">Entrada real <span class="flecha-orden" id="flecha-entrada_real"></span></th>
@@ -235,7 +235,7 @@
               <td>{{ (f.supervisor or '')|title }}</td>
               <td>{{ (f.ciudad or '')|title }}</td>
               <td>{{ (f.rol or '')|title }}</td>
-              <td>{{ f.canal_hoy_mostrar|title }}</td>
+              {% if vista == 'reporte' %}<td>{{ f.canal_hoy_mostrar|title }}</td>{% endif %}
               <td>
                 {{ f.mercaderista|title }}
                 {% if conteo_dni.get(f.dni, 0) > 1 %}<br><span class="chip-turno" title="Esta persona tiene más de un turno hoy -- cada fila es un canal distinto">🔀 2 turnos</span>{% endif %}
