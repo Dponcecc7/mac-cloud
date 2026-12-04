@@ -53,6 +53,8 @@
     .filtros-admin { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
     .filtros-admin select { font:inherit; font-size:12px; padding:7px 10px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); max-width:170px; }
     .filtros-admin .btn { cursor:pointer; font-size:13px; font-weight:700; padding:9px 18px; border-radius:8px; border:none; background:var(--brand); color:#fff; }
+    .chk-activos { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--ink); white-space:nowrap; cursor:pointer; }
+    .chk-activos input { width:auto; margin:0; }
 
     .empty { color:var(--muted); font-size:13px; padding:20px 0; text-align:center; }
 
@@ -119,6 +121,7 @@
       .filtros-admin { flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; }
       .filtros-admin select { max-width:140px; width:auto; min-height:38px; font-size:12.5px; padding:6px 8px; }
       .filtros-admin .btn { width:auto; min-height:38px; font-size:12.5px; padding:8px 14px; text-align:center; }
+      .chk-activos { font-size:12.5px; min-height:38px; }
     }
   </style>
   <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
@@ -171,10 +174,17 @@
         <span style="color:var(--muted);">→</span>
         <input type="date" name="hasta" value="{{ hasta.isoformat() }}">
         <button class="btn" type="submit">Aplicar</button>
+        <input type="hidden" name="supervisor" value="{{ filtro_args.supervisor }}">
+        <input type="hidden" name="region" value="{{ filtro_args.region }}">
+        <input type="hidden" name="rol" value="{{ filtro_args.rol }}">
+        <input type="hidden" name="ciudad" value="{{ filtro_args.ciudad }}">
+        <input type="hidden" name="canal" value="{{ filtro_args.canal }}">
+        {% if incluye_hoy %}
+        <label class="chk-activos" title="El día de hoy todavía no termina -- incluirlo distorsiona el puntaje (faltas/salidas que todavía pueden marcarse más tarde).">
+          <input type="checkbox" name="excluir_hoy" value="1" onchange="this.form.submit()" {{ 'checked' if excluir_hoy else '' }}> No considerar hoy (día en curso)
+        </label>
+        {% endif %}
       </form>
-      {% if omitir_hoy_disponible %}
-      <a class="btn ghost" title="El día de hoy todavía no termina -- incluirlo distorsiona el puntaje (faltas/salidas que todavía pueden marcarse más tarde)." href="{{ url_for('reportes.recomendaciones', desde=desde.isoformat(), hasta=hasta_sin_hoy, supervisor=filtro_args.supervisor, region=filtro_args.region, rol=filtro_args.rol, ciudad=filtro_args.ciudad, canal=filtro_args.canal) }}">Omitir día de hoy</a>
-      {% endif %}
     </div>
 
     {% if roles_disponibles %}

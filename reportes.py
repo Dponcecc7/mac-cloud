@@ -641,11 +641,17 @@ def recomendaciones():
     # salir "temprano" simplemente porque todavía no es su hora de salida,
     # o salir "FALTA" porque recién va a marcar más tarde), así que
     # incluirlo en el puntaje del periodo lo distorsiona. Solo tiene
-    # sentido ofrecerlo cuando `hasta` es HOY -- si ya se filtró a un rango
-    # cerrado del pasado, no hay nada que omitir.
+    # sentido ofrecerlo cuando hoy cae dentro del periodo elegido -- si ya
+    # se filtró a un rango cerrado del pasado, no hay nada que omitir.
+    # Mismo checkbox "No considerar hoy" que Reportes > Horas (ver
+    # _periodo_horas_desde_query), para que las dos vistas se vean y se
+    # comporten igual (Davor, 2026-12-04: "que sea asi para todos lo que
+    # tienen esa opcion").
     hoy = dt.date.today()
-    omitir_hoy_disponible = hasta == hoy
-    hasta_sin_hoy = (hoy - dt.timedelta(days=1)).isoformat()
+    incluye_hoy = desde <= hoy <= hasta
+    excluir_hoy = request.args.get("excluir_hoy") == "1"
+    if excluir_hoy and incluye_hoy:
+        hasta = hoy - dt.timedelta(days=1)
     filtro_args, roles_disp, regiones_disp, supervisores_disp, ciudades_disp, canales_disp = _filtros_admin()
     detalle = calcular_detalle_semana(
         desde, hasta, current_user,
@@ -660,7 +666,7 @@ def recomendaciones():
     return render_template(
         "reportes_recomendaciones.html", usuario=current_user, activo="recomendaciones",
         perfiles=perfiles, desde=desde, hasta=hasta,
-        omitir_hoy_disponible=omitir_hoy_disponible, hasta_sin_hoy=hasta_sin_hoy,
+        incluye_hoy=incluye_hoy, excluir_hoy=excluir_hoy,
         filtro_args=filtro_args, roles_disponibles=roles_disp,
         regiones_disponibles=regiones_disp, supervisores_disponibles=supervisores_disp,
         ciudades_disponibles=ciudades_disp, canales_disponibles=canales_disp,
