@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from dimension_models import Persona, Visita, get_session
+from dimension_models import EjecucionFotografica, Persona, Visita, get_session
 from fact_models import ClasificacionDiaria
 from patron_recurrente import cargar_patron_recurrente, WD_NORM
 from scoping import aplicar_filtros_extra, condicion_scope, overrides_supervisor_canal
@@ -254,6 +254,23 @@ def marcaciones_del_dia(fecha, usuario_actual, dni_filtro=None, rol_filtro=None,
                 ultima_sync = c.procesado_en
             if c.fuente_dato == "Corregido manualmente (Tabla 3)":
                 correcciones.setdefault(c.dni, []).append(c)
+
+        # Foto "Despues Exhibición Cuidado Femenino" de esa visita, si el
+        # PDV tuvo ejecución fotográfica ese mismo día (Davor, 2026-12-04:
+        # "que aparezca un link para ver la foto del despues de femcare que
+        # aparece en el módulo de antes y despues") -- mismo cruce que ya usa
+        # Planning (dimension_models.EjecucionFotografica), acotado al PDV y
+        # fecha de esta ruta en vez de un rango.
+        fotos_femenino = dict(
+            session.query(EjecucionFotografica.punto_venta_id, EjecucionFotografica.foto_despues_url)
+            .filter(
+                EjecucionFotografica.punto_venta_id.in_(v["punto_venta_id"].unique().tolist()),
+                EjecucionFotografica.fecha == fecha,
+                EjecucionFotografica.categoria == "FEMENINO",
+                EjecucionFotografica.con_ejecucion.is_(True),
+            )
+            .all()
+        )
     finally:
         session.close()
 
@@ -284,6 +301,7 @@ def marcaciones_del_dia(fecha, usuario_actual, dni_filtro=None, rol_filtro=None,
                     _formatear_duracion(row["hora_fin_td"] - row["hora_inicio_td"])
                     if pd.notna(row["hora_fin_valida"]) else None
                 ),
+                "foto_femenino_url": fotos_femenino.get(row["punto_venta_id"]),
             }
             for _, row in grupo.sort_values("hora_inicio_td").iterrows()
         ]
