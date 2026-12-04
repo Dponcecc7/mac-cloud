@@ -321,6 +321,20 @@ def _semana_desde_query():
     return desde, hasta, f"{anio}-W{num:02d}"
 
 
+def _excluir_hoy_por_defecto():
+    """Lee ?excluir_hoy=, tildado por defecto (Davor, 2026-12-04: "por
+    default en toda la mac que venga marcado No considerar hoy").
+    El checkbox manda un input oculto homónimo ANTES que el checkbox, con
+    value="" -- así al destildar y reenviar el formulario llega
+    "excluir_hoy=" (sin el "1" del checkbox) en vez de desaparecer el
+    parámetro por completo, que es indistinguible de "todavía no se tocó
+    nada". getlist() distingue los tres casos: parámetro ausente (primera
+    carga, sin querystring) -> tildado por defecto; presente con "1" en
+    algún valor -> tildado; presente sin ningún "1" -> destildado."""
+    valores = request.args.getlist("excluir_hoy")
+    return ("1" in valores) if valores else True
+
+
 def _periodo_horas_desde_query():
     """Semana, mes o rango de días para "Horas programadas vs trabajadas"
     (Davor, 2026-10-09: "coloquemos una opción de seleccionar todo el mes
@@ -363,7 +377,7 @@ def _periodo_horas_desde_query():
     # rango -- si se está mirando un mes/semana ya pasada, no cambia nada.
     hoy = dt.date.today()
     incluye_hoy = desde <= hoy <= hasta
-    excluir_hoy = request.args.get("excluir_hoy") == "1"
+    excluir_hoy = _excluir_hoy_por_defecto()
     if excluir_hoy and incluye_hoy:
         hasta = hoy - dt.timedelta(days=1)
 
@@ -649,7 +663,7 @@ def recomendaciones():
     # tienen esa opcion").
     hoy = dt.date.today()
     incluye_hoy = desde <= hoy <= hasta
-    excluir_hoy = request.args.get("excluir_hoy") == "1"
+    excluir_hoy = _excluir_hoy_por_defecto()
     if excluir_hoy and incluye_hoy:
         hasta = hoy - dt.timedelta(days=1)
     filtro_args, roles_disp, regiones_disp, supervisores_disp, ciudades_disp, canales_disp = _filtros_admin()

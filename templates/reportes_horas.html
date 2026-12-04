@@ -276,6 +276,7 @@
         <input type="hidden" name="hasta" value="{{ hasta_rango_str }}">
         {% endif %}
         {% if incluye_hoy %}
+        <input type="hidden" name="excluir_hoy" value="">
         <label class="chk-activos" title="Hoy el turno de la gente todavía está en curso -- contarlo completo contra 0h trabajadas hasta ahora ensucia el % de cumplimiento. Tildá esto para calcular el periodo solo hasta ayer.">
           <input type="checkbox" name="excluir_hoy" value="1" onchange="this.form.submit()" {{ 'checked' if excluir_hoy else '' }}> No considerar hoy (día en curso)
         </label>

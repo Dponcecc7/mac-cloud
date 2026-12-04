@@ -179,6 +179,7 @@
         <input type="hidden" name="ciudad" value="{{ filtro_args.ciudad }}">
         <input type="hidden" name="canal" value="{{ filtro_args.canal }}">
         {% if incluye_hoy %}
+        <input type="hidden" name="excluir_hoy" value="">
         <label class="chk-activos" title="El día de hoy todavía no termina -- incluirlo distorsiona el puntaje (faltas/salidas que todavía pueden marcarse más tarde).">
           <input type="checkbox" name="excluir_hoy" value="1" onchange="this.form.submit()" {{ 'checked' if excluir_hoy else '' }}> No considerar hoy (día en curso)
         </label>
@@ -191,6 +192,7 @@
       <form method="get" style="display:contents;">
         <input type="hidden" name="desde" value="{{ desde.isoformat() }}">
         <input type="hidden" name="hasta" value="{{ hasta.isoformat() }}">
+        <input type="hidden" name="excluir_hoy" value="{{ '1' if excluir_hoy else '' }}">
         <select name="supervisor">
           <option value="">Supervisor: todos</option>
           {% for dni, nombre in supervisores_disponibles %}<option value="{{ dni }}" {{ 'selected' if filtro_args.supervisor == dni else '' }}>{{ nombre|title }}</option>{% endfor %}
