@@ -129,7 +129,7 @@
       .nav-user { display:none; }
       .top-actions { flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; }
       .top-actions input[type=date] { width:auto; flex:1 1 120px; min-height:38px; font-size:13px; padding:6px 8px; }
-      .top-actions .btn.ghost { text-align:center; min-height:38px; line-height:22px; font-size:12.5px; padding:6px 12px; }
+      .top-actions .btn { min-height:38px; font-size:12.5px; padding:8px 12px; text-align:center; }
       .filtros-admin { flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; }
       .filtros-admin select { max-width:140px; width:auto; min-height:38px; font-size:12.5px; padding:6px 8px; }
       .filtros-admin .btn { width:auto; min-height:38px; font-size:12.5px; padding:8px 14px; text-align:center; }
@@ -183,7 +183,7 @@
     </nav>
 
     <div class="top-actions">
-      <form method="get" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <form method="get" style="display:contents;">
         <input type="date" name="desde" value="{{ desde.isoformat() }}">
         <span style="color:var(--muted);">→</span>
         <input type="date" name="hasta" value="{{ hasta.isoformat() }}">
