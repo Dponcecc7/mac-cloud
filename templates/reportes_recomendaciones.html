@@ -112,12 +112,12 @@
 
       .perfil-grid { grid-template-columns:1fr; }
 
-      .top-actions { flex-direction:column; align-items:stretch; gap:8px; }
-      .top-actions input[type=date] { width:100%; min-height:44px; font-size:15px; }
-      .top-actions .btn { width:100%; min-height:44px; text-align:center; }
-      .filtros-admin { flex-direction:column; align-items:stretch; gap:8px; }
-      .filtros-admin select { max-width:none; width:100%; min-height:44px; font-size:15px; }
-      .filtros-admin .btn { width:100%; min-height:44px; text-align:center; }
+      .top-actions { flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; }
+      .top-actions input[type=date] { width:auto; flex:1 1 120px; min-height:38px; font-size:13px; padding:6px 8px; }
+      .top-actions .btn { min-height:38px; font-size:12.5px; padding:8px 12px; text-align:center; }
+      .filtros-admin { flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; }
+      .filtros-admin select { max-width:140px; width:auto; min-height:38px; font-size:12.5px; padding:6px 8px; }
+      .filtros-admin .btn { width:auto; min-height:38px; font-size:12.5px; padding:8px 14px; text-align:center; }
     }
   </style>
   <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
