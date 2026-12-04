@@ -61,12 +61,15 @@
        2026-12-04: "que todo se vea en la misma vista, sin deslizar al
        lado derecho") -- sin esto, Punto de venta/Cadena con texto largo
        estiraban la tabla entera más allá del ancho del panel y obligaban
-       a scrollear para ver las columnas de la derecha; ahora esas 2
-       columnas (clase "wrap") saltan de línea en vez de ensanchar. */
+       a scrollear para ver las columnas de la derecha. Primero se probó
+       con salto de línea (white-space:normal) en esas 2 columnas, pero
+       eso agrandaba el alto de cada fila (Davor: "porque has agrandado
+       el alto de las filas, dejalo como estaba antes") -- se cambió a
+       recortar con "…" en una sola línea (mismo alto de fila de siempre),
+       con el texto completo en un title="" para no perderlo del todo. */
     table { border-collapse:separate; border-spacing:0; width:100%; table-layout:fixed; font-size:12px; }
     th { text-align:left; padding:7px 9px; font-size:10px; text-transform:uppercase; letter-spacing:.02em; color:var(--muted); font-weight:700; border-bottom:2px solid var(--line); white-space:nowrap; background:var(--card); position:sticky; top:0; }
     td { padding:6px 9px; border-bottom:1px solid var(--line); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    td.wrap { white-space:normal; word-break:break-word; }
     td.info a { color:var(--ink); text-decoration:none; font-weight:600; }
     td.info a:hover { color:var(--brand); text-decoration:underline; }
     th.info, td.info { position:sticky; left:0; background:var(--card); z-index:1; }
@@ -231,8 +234,8 @@
               <td>{{ (m.hora_inicio or '—')[:5] }}</td>
               <td>{{ m.hora_fin[:5] if m.hora_fin else 'En curso' }}</td>
               <td>{{ (m.canal or '—')|title }}</td>
-              <td class="wrap">{{ m.punto_venta or '—' }}</td>
-              <td class="wrap">{{ (m.cadena or '—')|title }}</td>
+              <td title="{{ m.punto_venta or '' }}">{{ m.punto_venta or '—' }}</td>
+              <td title="{{ (m.cadena or '')|title }}">{{ (m.cadena or '—')|title }}</td>
               <td>
                 {{ m.tiempo_pdv or '—' }}
                 {% if not m.geofence_ok %}<span class="badge bad" title="{{ (m.distancia ~ ' m del punto esperado') if m.distancia is not none else '' }}">Fuera de rango</span>{% endif %}
