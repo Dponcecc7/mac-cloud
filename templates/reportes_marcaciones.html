@@ -89,7 +89,8 @@
       .nav-pages { order:3; flex-basis:100%; width:100%; }
       .nav-pages a { padding:5px 9px; }
       .nav-pages a:not(:first-child) { display:none; }
-      .nav-pages a:first-child::before { content:"🏠 "; }
+      .nav-pages a:first-child { font-size:0; }
+      .nav-pages a:first-child::before { content:"🏠 Inicio"; font-size:13px; }
       nav.tabs { gap:6px; margin-bottom:14px; }
       nav.tabs a { padding:8px 12px; font-size:12.5px; }
       .top-actions { flex-direction:column; align-items:stretch; gap:8px; }
@@ -98,6 +99,24 @@
       .filtros-admin select { max-width:none; width:100%; min-height:44px; font-size:15px; }
       .filtros-admin .btn { width:100%; min-height:44px; text-align:center; }
       .panel { padding:12px !important; border-radius:12px; }
+
+      /* Davor, 2026-12-04: "la pestaña ruta mercaderista, no es
+         responsive" -- table-layout:fixed + columnas en % (pensado para
+         que quepa SIN scroll en escritorio, ver commit 08d528a) en una
+         pantalla angosta reparte ese 100% en columnas de unos 30-40px
+         cada una, dejando "Da…"/"L…"/"0.." ilegibles por todos lados. En
+         celular se vuelve al ancho natural (cada columna mide lo que su
+         contenido necesita) y la tabla entera scrollea de costado dentro
+         de .table-wrap -- Mercaderista (la columna "info", sticky) queda
+         siempre visible aunque se deslice el resto, mismo patrón ya usado
+         en otras tablas anchas de Reportes. */
+      /* Sin tooltip de title="" en celular (no hay hover en pantalla
+         táctil) -- el recorte con "…" de escritorio no sirve para ver el
+         texto completo, así que se deja cada columna a su ancho natural
+         en vez de truncada. */
+      .table-wrap { overflow-x:auto; }
+      table { table-layout:auto; width:max-content; min-width:100%; }
+      td, th { white-space:nowrap; overflow:visible; text-overflow:clip; }
     }
   </style>
   <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>

@@ -19,8 +19,9 @@ UMBRAL_RIESGO_SEMANA_PCT = 80  # (B) -- mismo umbral "amarillo" que ya usa repor
 
 # Resumen de perfil / puntaje del mes (Davor, 2026-08-24, pesos ajustados
 # 2026-08-24) -- 4 métricas del mes en curso, cada una normalizada a 0-100
-# (más alto = mejor), combinadas con estos pesos. Bandas de la carita final
-# sobre el promedio ponderado de las 4.
+# (más alto = mejor), combinadas con estos pesos. Bandas del estado final
+# (ícono de color en la plantilla, ver reportes_recomendaciones.html) sobre
+# el promedio ponderado de las 4.
 PESO_CUMPLIMIENTO = 0.35
 PESO_FALTA = 0.35
 PESO_TARDANZA = 0.15
@@ -242,17 +243,17 @@ def resumen_perfil_equipo(usuario_actual, dni_filtro=None, desde=None, hasta=Non
         puntaje = sum(v * w for v, w in componentes) / peso_total
 
         if puntaje >= BANDA_EXCELENTE:
-            carita, etiqueta = "😊", "Excelente"
+            etiqueta = "Excelente"
         elif puntaje >= BANDA_SEGUIMIENTO:
-            carita, etiqueta = "😐", "Seguimiento"
+            etiqueta = "Seguimiento"
         else:
-            carita, etiqueta = "😟", "Evaluar"
+            etiqueta = "Evaluar"
 
         resumen.append({
             "dni": dni, "nombre": nombre,
             "cumplimiento": round(comp_cumplimiento, 1) if comp_cumplimiento is not None else None,
             "tardanza_pct": tardanza_pct, "falta_pct": falta_pct, "salida_pct": salida_pct,
-            "puntaje": round(puntaje, 1), "carita": carita, "etiqueta": etiqueta,
+            "puntaje": round(puntaje, 1), "etiqueta": etiqueta,
         })
 
     resumen.sort(key=lambda r: r["puntaje"])

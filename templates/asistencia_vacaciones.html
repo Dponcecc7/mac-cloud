@@ -82,7 +82,8 @@
       .nav-pages { order:3; flex-basis:100%; width:100%; }
       .nav-pages a { padding:5px 9px; }
       .nav-pages a:not(:first-child) { display:none; }
-      .nav-pages a:first-child::before { content:"🏠 "; }
+      .nav-pages a:first-child { font-size:0; }
+      .nav-pages a:first-child::before { content:"🏠 Inicio"; font-size:13px; }
       .panel { padding:14px !important; border-radius:12px; }
       .form-row { grid-template-columns:1fr; gap:10px; }
     }

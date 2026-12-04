@@ -44,7 +44,8 @@
 
     .top-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
     .top-actions input[type=date] { font:inherit; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
-    .btn { cursor:pointer; font-size:13px; font-weight:700; padding:9px 18px; border-radius:8px; border:none; background:var(--brand); color:#fff; }
+    .btn { cursor:pointer; font-size:13px; font-weight:700; padding:9px 18px; border-radius:8px; border:none; background:var(--brand); color:#fff; text-decoration:none; display:inline-block; }
+    .btn.ghost { background:var(--card); border:1px solid var(--line); color:var(--ink); }
     .filtros-admin { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
     .filtros-admin select { font:inherit; font-size:12px; padding:7px 10px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); max-width:170px; }
     .filtros-admin .btn { cursor:pointer; font-size:13px; font-weight:700; padding:9px 18px; border-radius:8px; border:none; background:var(--brand); color:#fff; }
@@ -60,8 +61,16 @@
     .perfil-top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
     .perfil-top .nombre { font-weight:700; font-size:13.5px; color:inherit; text-decoration:none; }
     .perfil-top .nombre:hover { color:var(--brand); text-decoration:underline; }
-    .perfil-puntaje { display:flex; align-items:center; gap:5px; font-size:13px; font-weight:800; white-space:nowrap; }
-    .perfil-puntaje .carita { font-size:16px; }
+    .perfil-puntaje { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:800; white-space:nowrap; }
+    /* Ícono de color en vez de carita (Davor, 2026-12-04: "cambiar los
+       iconos carita feliz por un icono verde / seguimiento: amarillo /
+       evaluar: rojo") -- mismas variables --ok/--warn/--bad que ya usa el
+       borde de la tarjeta (arriba), así que el color del ícono y el borde
+       siempre quedan sincronizados sin duplicar la regla por banda. */
+    .icono-estado { display:inline-block; width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+    .icono-estado.excelente { background:var(--ok); }
+    .icono-estado.seguimiento { background:var(--warn); }
+    .icono-estado.evaluar { background:var(--bad); }
     .perfil-etiqueta { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; padding:2px 7px; border-radius:999px; background:var(--bg); color:var(--muted); }
     .perfil-metricas { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; font-size:11.5px; }
     .perfil-metricas .metrica { display:flex; justify-content:space-between; gap:6px; color:var(--muted); }
@@ -76,7 +85,8 @@
       .nav-pages { order:3; flex-basis:100%; width:100%; }
       .nav-pages a { padding:5px 9px; }
       .nav-pages a:not(:first-child) { display:none; }
-      .nav-pages a:first-child::before { content:"🏠 "; }
+      .nav-pages a:first-child { font-size:0; }
+      .nav-pages a:first-child::before { content:"🏠 Inicio"; font-size:13px; }
 
       nav.tabs { gap:6px; margin-bottom:14px; }
       nav.tabs a { padding:8px 12px; font-size:12.5px; }
@@ -140,6 +150,9 @@
         <input type="date" name="hasta" value="{{ hasta.isoformat() }}">
         <button class="btn" type="submit">Aplicar</button>
       </form>
+      {% if omitir_hoy_disponible %}
+      <a class="btn ghost" title="El día de hoy todavía no termina -- incluirlo distorsiona el puntaje (faltas/salidas que todavía pueden marcarse más tarde)." href="{{ url_for('reportes.recomendaciones', desde=desde.isoformat(), hasta=hasta_sin_hoy, supervisor=filtro_args.supervisor, region=filtro_args.region, rol=filtro_args.rol, ciudad=filtro_args.ciudad, canal=filtro_args.canal) }}">Omitir día de hoy</a>
+      {% endif %}
     </div>
 
     {% if roles_disponibles %}
@@ -177,7 +190,7 @@
     <p class="note">💡 Las señales tempranas (tardanza creciente, cerca de una alerta formal, etc.) se mudaron a la pestaña <a href="{{ url_for('reportes.alertas') }}">Alertas</a>.</p>
 
     <h2 class="subtitle">Resumen de perfil — {{ perfiles|length }} persona{{ 's' if perfiles|length != 1 else '' }} en el periodo</h2>
-    <p class="note">Puntaje = promedio ponderado de 4 métricas del periodo elegido ({{ desde.strftime('%d/%m') }} al {{ hasta.strftime('%d/%m') }}): Cumplimiento de horas (35%), Faltas sin descanso médico/licencia/feriado regional (35%), Tardanzas (15%) y Salidas antes de hora (15%), todas sobre los días hábiles ya transcurridos. 😊 Excelente ≥95 · 😐 Seguimiento 85–95 · 😟 Evaluar &lt;85.</p>
+    <p class="note">Puntaje = promedio ponderado de 4 métricas del periodo elegido ({{ desde.strftime('%d/%m') }} al {{ hasta.strftime('%d/%m') }}): Cumplimiento de horas (35%), Faltas sin descanso médico/licencia/feriado regional (35%), Tardanzas (15%) y Salidas antes de hora (15%), todas sobre los días hábiles ya transcurridos. <span class="icono-estado excelente" style="vertical-align:middle;"></span> Excelente ≥95 · <span class="icono-estado seguimiento" style="vertical-align:middle;"></span> Seguimiento 85–95 · <span class="icono-estado evaluar" style="vertical-align:middle;"></span> Evaluar &lt;85.</p>
     {% if not perfiles %}
       <div class="empty-state">
         <span class="empty-icon">📈</span>
@@ -189,7 +202,7 @@
       <div class="perfil-card {{ p.etiqueta|lower }}">
         <div class="perfil-top">
           <a class="nombre" href="{{ url_for('reportes.ficha', dni=p.dni) }}">{{ p.nombre|title }}</a>
-          <span class="perfil-puntaje"><span class="carita">{{ p.carita }}</span> {{ p.puntaje }} <span class="perfil-etiqueta">{{ p.etiqueta }}</span></span>
+          <span class="perfil-puntaje"><span class="icono-estado {{ p.etiqueta|lower }}"></span> {{ p.puntaje }} <span class="perfil-etiqueta">{{ p.etiqueta }}</span></span>
         </div>
         <div class="perfil-metricas">
           <div class="metrica"><span>Cumplimiento</span><span class="val">{{ p.cumplimiento if p.cumplimiento is not none else '—' }}{{ '%' if p.cumplimiento is not none }}</span></div>
