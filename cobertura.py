@@ -9,6 +9,7 @@ Censo aparte porque no tiene ubicación fija real), reimplementado contra
 Postgres en vez de los Excel de Athena."""
 import os
 import sys
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -26,6 +27,7 @@ from historial_cambios import cargar_historial, valor_efectivo  # noqa: E402
 # desde 2026-09-22 para buscar en cargar_patron_recurrente() por canal.
 from motor_clasificacion import TIPO_NEGOCIO_A_CANAL  # noqa: E402
 
+PERU_TZ = ZoneInfo("America/Lima")  # sin horario de verano -- offset fijo UTC-5
 GEOFENCE_MAX_M = 200
 # Reglas de "Visita larga" por canal (Davor, 2026-08-29) -- antes 60 min
 # parejo para cualquier canal, lo que marcaba como sospechosas visitas
@@ -194,12 +196,24 @@ def marcaciones_del_dia(fecha, usuario_actual, dni_filtro=None, rol_filtro=None,
     2026-08-25, sobre un caso real: puso 08:50 a mano pero la marcación
     real fue a las 11:23). No pesa nada -- reusa la misma `_cargar_visitas`
     que ya trae Cobertura, acotada a un solo día en vez de un rango, y el
-    volumen por persona/día es de unas pocas visitas, no miles."""
+    volumen por persona/día es de unas pocas visitas, no miles.
+
+    Devuelve (personas, ultima_sync) -- Davor, 2026-12-04: "que aparezca
+    la ultima hora de la actualizacion de datos" en Ruta mercaderista.
+    `ultima_sync`: el procesado_en más reciente de ClasificacionDiaria
+    entre las personas mostradas ese día -- mismo dato de "frescura" que
+    ya usa Reporte diario/Marcar asistencia (asistencia.py::_cargar_reporte()),
+    no uno nuevo: la tabla `visitas` (de donde sale esta ruta GPS) no
+    guarda su propio timestamp de sincronización, pero se actualiza en el
+    MISMO paso del pipeline (pipeline_completo.py) que recalcula
+    ClasificacionDiaria para ese día, así que ese procesado_en es un proxy
+    confiable de "hasta qué hora están al día los datos de hoy". None si
+    no hay ninguna fila (ej. el motor todavía no corrió para esa fecha)."""
     v = _cargar_visitas(fecha, fecha, usuario_actual, dni_filtro=dni_filtro,
                         rol_filtro=rol_filtro, region_filtro=region_filtro, supervisor_filtro=supervisor_filtro,
                         ciudad_filtro=ciudad_filtro, canal_filtro=canal_filtro)
     if not len(v):
-        return []
+        return [], None
 
     # El duplicado de "visita en curso" vs "visita cerrada" ya se resuelve
     # dentro de _cargar_visitas() (se queda con la fila de hora_fin real) --
@@ -221,14 +235,21 @@ def marcaciones_del_dia(fecha, usuario_actual, dni_filtro=None, rol_filtro=None,
         # día, una por canal; una clave sin desambiguar se pisaba en
         # silencio (dict-comprehension se queda con la última iterada).
         correcciones = {}
+        ultima_sync = None
         for c in session.query(ClasificacionDiaria).filter(
             ClasificacionDiaria.dni.in_(v["dni"].unique().tolist()),
             ClasificacionDiaria.fecha == fecha,
-            ClasificacionDiaria.fuente_dato == "Corregido manualmente (Tabla 3)",
         ).all():
-            correcciones.setdefault(c.dni, []).append(c)
+            if c.procesado_en and (ultima_sync is None or c.procesado_en > ultima_sync):
+                ultima_sync = c.procesado_en
+            if c.fuente_dato == "Corregido manualmente (Tabla 3)":
+                correcciones.setdefault(c.dni, []).append(c)
     finally:
         session.close()
+
+    # procesado_en se guarda con func.now() de Postgres -- en UTC, no hora
+    # Peru (mismo ajuste que ya hace asistencia.py con este mismo campo).
+    ultima_sync_peru = ultima_sync.replace(tzinfo=ZoneInfo("UTC")).astimezone(PERU_TZ) if ultima_sync else None
 
     personas = []
     for (dni, nombre, ciudad, supervisor), grupo in v.groupby(["dni", "nombre", "ciudad", "supervisor_dni"], dropna=False, sort=False):
@@ -276,7 +297,7 @@ def marcaciones_del_dia(fecha, usuario_actual, dni_filtro=None, rol_filtro=None,
             "correccion_manual": correccion_manual,
         })
     personas.sort(key=lambda p: (p["nombre"] or "").title())
-    return personas
+    return personas, ultima_sync_peru
 
 
 def alertas_cobertura(desde, hasta, usuario_actual, dni_filtro=None,

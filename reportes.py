@@ -1420,7 +1420,7 @@ def marcaciones():
             dni_foco = None
 
     filtro_args, roles_disp, regiones_disp, supervisores_disp, ciudades_disp, canales_disp = _filtros_admin()
-    personas = marcaciones_del_dia(
+    personas, ultima_sync = marcaciones_del_dia(
         fecha, current_user, dni_filtro=dni_foco,
         rol_filtro=filtro_args["rol"], region_filtro=filtro_args["region"], supervisor_filtro=filtro_args["supervisor"],
         ciudad_filtro=filtro_args["ciudad"], canal_filtro=filtro_args["canal"],
@@ -1431,6 +1431,7 @@ def marcaciones():
         filtro_args=filtro_args, roles_disponibles=roles_disp,
         regiones_disponibles=regiones_disp, supervisores_disponibles=supervisores_disp,
         ciudades_disponibles=ciudades_disp, canales_disponibles=canales_disp,
+        ultima_sync=ultima_sync,
     )
 
 

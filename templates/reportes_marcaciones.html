@@ -39,6 +39,7 @@
 
     .top-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
     .top-actions input[type=date] { font:inherit; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+    .stat-pill { padding:5px 12px; border-radius:999px; font-size:12.5px; font-weight:700; background:var(--card); box-shadow:0 1px 2px rgba(35,25,10,.08); }
     .btn { cursor:pointer; font-size:13px; font-weight:700; padding:9px 18px; border-radius:8px; border:none; text-decoration:none; display:inline-block; }
     .btn.primary { background:var(--brand); color:#fff; }
     .btn.ghost { background:var(--card); border:1px solid var(--line); color:var(--ink); }
@@ -151,6 +152,9 @@
         <input type="date" name="fecha" value="{{ fecha_str }}">
         <button class="btn primary" type="submit">Ver</button>
       </form>
+      {% if ultima_sync %}
+      <span class="stat-pill">Datos hasta las {{ ultima_sync.strftime('%H:%M') }}</span>
+      {% endif %}
     </div>
 
     {% if roles_disponibles and not dni_foco %}
