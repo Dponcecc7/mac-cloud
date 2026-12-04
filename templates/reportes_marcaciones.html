@@ -122,17 +122,20 @@
       }
       nav.tabs {
         position:fixed; top:0; left:0; bottom:0; width:80%; max-width:300px; margin:0;
-        padding:14px; background:var(--card); z-index:50; flex-direction:column;
-        align-items:stretch; flex-wrap:nowrap; overflow-y:auto;
-        transform:translateX(-105%); transition:transform .2s ease; box-shadow:2px 0 12px rgba(0,0,0,.15);
+        padding:14px; background:linear-gradient(170deg, #3a6ea5 0%, #5590c4 55%, #4682bb 100%);
+        z-index:50; flex-direction:column; align-items:stretch; flex-wrap:nowrap; overflow-y:auto;
+        transform:translateX(-105%); transition:transform .2s ease; box-shadow:2px 0 12px rgba(0,0,0,.25);
       }
       nav.tabs.abierto { transform:translateX(0); }
       .drawer-titulo {
-        display:flex; align-items:center; flex:none; font-size:16px; font-weight:800; color:#fff;
-        background:linear-gradient(135deg, #3a6ea5 0%, #5590c4 100%);
-        margin:-14px -14px 14px -14px; padding:0 16px;
+        display:block; flex:none; color:#fff; opacity:.85; text-transform:uppercase;
+        letter-spacing:.04em; font-size:12px; font-weight:800; padding:0 2px 12px;
       }
-      nav.tabs a { padding:10px 12px; font-size:13.5px; width:100%; text-align:left; border-radius:8px; }
+      nav.tabs a {
+        padding:10px 12px; font-size:13.5px; width:100%; text-align:left; border-radius:8px;
+        background:rgba(255,255,255,.1); color:#fff; border:1px solid rgba(255,255,255,.18);
+      }
+      nav.tabs a.active { background:#fff; color:var(--brand); border-color:#fff; font-weight:700; }
       .wrap { padding:0 12px 40px; }
       header.top { padding:14px 16px; }
       nav.links { display:contents; font-size:12.5px; }

@@ -151,9 +151,8 @@
     // valor fijo que nunca iba a servir igual en todas las paginas/
     // dispositivos.
     var header = document.querySelector("header.top");
-    var titulo = nav.querySelector(".drawer-titulo");
     function ajustarEspacioHeader() {
-      if (header && titulo) titulo.style.height = header.offsetHeight + "px";
+      if (header) nav.style.paddingTop = (header.offsetHeight + 14) + "px";
     }
     function cerrar() {
       nav.classList.remove("abierto");
