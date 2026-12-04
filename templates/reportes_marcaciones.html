@@ -36,6 +36,7 @@
     .btn-menu-movil { display:none; }
     .overlay-menu-movil { display:none; position:fixed; inset:0; background:rgba(15,23,32,.45); z-index:40; }
     .overlay-menu-movil.abierto { display:block; }
+    .drawer-titulo { display:none; }
     nav.tabs a { text-decoration:none; color:var(--muted); font-weight:600; padding:7px 13px; border-radius:999px; background:var(--card); border:1px solid var(--line); white-space:nowrap; }
     nav.tabs a:hover { color:var(--ink); border-color:var(--brand); }
     nav.tabs a.active { color:#fff; background:var(--brand); border-color:var(--brand); font-weight:700; }
@@ -86,23 +87,28 @@
     /* Tarjetas de Ruta mercaderista en celular (Davor, 2026-12-04: "que
        salga asi mejor... el nombre del mercaderista, abajo sus PDVs con
        Hora inicio, Hora fin y tiempo nada mas, todo que entre en la misma
-       vista") -- mismo dato que la tabla de escritorio, pero SOLO 3
-       columnas por visita (sin Ciudad/Supervisor/Canal/Punto de venta/
-       Cadena, que siguen en la tabla/el Excel) para que quepa sin
-       scrollear ni recortar texto. Oculta en escritorio por default. */
+       vista") -- mismo dato que la tabla de escritorio, pero SOLO esas
+       columnas por visita (sin Ciudad/Supervisor/Canal/Cadena, que siguen
+       en la tabla/el Excel) para que quepa sin scrollear ni recortar
+       texto. Punto de venta (Davor, seguimiento: "falta el nombre del
+       PDV" -- sin esto la lista de horarios no decía DÓNDE fue cada
+       visita) va como título de cada visita, no como 4ta columna -- 4
+       columnas parejas quedaban demasiado angostas para un nombre de PDV.
+       Oculta en escritorio por default. */
     .tarjetas-ruta { display:none; }
     .tarjeta-persona { background:var(--card); border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(35,25,10,.06); margin-bottom:12px; }
     .tarjeta-persona .nombre { font-weight:700; font-size:15px; }
     .tarjeta-persona .nombre a { color:inherit; text-decoration:none; }
     .tarjeta-persona .confirmado { font-size:11px; font-weight:400; color:var(--warn); display:block; margin-top:2px; }
+    .visita { padding:8px 0; border-bottom:1px solid var(--line); }
+    .visita:last-child { border-bottom:none; }
+    .visita .pdv { font-size:12.5px; font-weight:700; margin-bottom:4px; }
     .fila-visita-header, .fila-visita {
       display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; align-items:center;
-      padding:7px 0; border-bottom:1px solid var(--line);
     }
-    .fila-visita:last-child { border-bottom:none; }
     .fila-visita-header {
       font-size:10px; text-transform:uppercase; letter-spacing:.02em; color:var(--muted); font-weight:700;
-      margin-top:8px; padding-top:8px; border-top:1px solid var(--line);
+      margin:8px 0 2px; padding-top:8px; border-top:1px solid var(--line);
     }
     .fila-visita { font-size:13px; }
     .fila-visita .badge { display:block; margin-top:2px; width:fit-content; }
@@ -120,6 +126,10 @@
         transform:translateX(-105%); transition:transform .2s ease; box-shadow:2px 0 12px rgba(0,0,0,.15);
       }
       nav.tabs.abierto { transform:translateX(0); }
+      .drawer-titulo {
+        display:block; font-size:16px; font-weight:800; color:var(--ink);
+        padding:0 0 14px; margin-bottom:10px; border-bottom:1px solid var(--line);
+      }
       nav.tabs a { padding:10px 12px; font-size:13.5px; width:100%; text-align:left; border-radius:8px; }
       .wrap { padding:0 12px 40px; }
       header.top { padding:14px 16px; }
@@ -186,7 +196,8 @@
     <h1 class="title">Reportes</h1>
     <button type="button" class="btn-menu-movil">☰ Secciones</button>
     <nav class="tabs">
-      {% if tiene_acceso(usuario, 'reportes_alertas') %}<a href="{{ url_for('reportes.alertas') }}">Alertas</a>{% endif %}
+      <div class="drawer-titulo">Reportes</div>
+            {% if tiene_acceso(usuario, 'reportes_alertas') %}<a href="{{ url_for('reportes.alertas') }}">Alertas</a>{% endif %}
       {% if tiene_acceso(usuario, 'reportes_recomendaciones') %}<a href="{{ url_for('reportes.recomendaciones') }}">Desempeño</a>{% endif %}
       {% if tiene_acceso(usuario, 'reportes_perfil') %}<a href="{{ url_for('reportes.perfil') }}">Perfil mercaderista</a>{% endif %}
       {% if tiene_acceso(usuario, 'reportes_historico') %}<a href="{{ url_for('reportes.historico') }}">Histórico de asistencia</a>{% endif %}
@@ -313,13 +324,16 @@
           </div>
           <div class="fila-visita-header"><span>Hora inicio</span><span>Hora fin</span><span>Tiempo</span></div>
           {% for m in p.marcaciones %}
-          <div class="fila-visita">
-            <span>{{ (m.hora_inicio or '—')[:5] }}</span>
-            <span>{{ m.hora_fin[:5] if m.hora_fin else 'En curso' }}</span>
-            <span>
-              {{ m.tiempo_pdv or '—' }}
-              {% if not m.geofence_ok %}<span class="badge bad">Fuera de rango</span>{% endif %}
-            </span>
+          <div class="visita">
+            <div class="pdv">{{ m.punto_venta or '—' }}</div>
+            <div class="fila-visita">
+              <span>{{ (m.hora_inicio or '—')[:5] }}</span>
+              <span>{{ m.hora_fin[:5] if m.hora_fin else 'En curso' }}</span>
+              <span>
+                {{ m.tiempo_pdv or '—' }}
+                {% if not m.geofence_ok %}<span class="badge bad">Fuera de rango</span>{% endif %}
+              </span>
+            </div>
           </div>
           {% endfor %}
         </div>
