@@ -255,19 +255,23 @@ def marcaciones_del_dia(fecha, usuario_actual, dni_filtro=None, rol_filtro=None,
             if c.fuente_dato == "Corregido manualmente (Tabla 3)":
                 correcciones.setdefault(c.dni, []).append(c)
 
-        # Foto "Despues Exhibición Cuidado Femenino" de esa visita, si el
-        # PDV tuvo ejecución fotográfica ese mismo día (Davor, 2026-12-04:
-        # "que aparezca un link para ver la foto del despues de femcare que
-        # aparece en el módulo de antes y despues") -- mismo cruce que ya usa
-        # Planning (dimension_models.EjecucionFotografica), acotado al PDV y
-        # fecha de esta ruta en vez de un rango.
+        # Foto "Despues Exhibición Cuidado Femenino" de esa visita (Davor,
+        # 2026-12-04: "que aparezca un link para ver la foto del despues de
+        # femcare que aparece en el módulo de antes y despues"; 2026-12-04,
+        # tras reporte real de GUILLERMO PARIONA IVETTE MARGORIE con el
+        # "Despues" cargado en varios PDVs pero el link solo aparecía en 1:
+        # "con_ejecucion" exige TAMBIÉN una foto "Antes" -- filtro de
+        # Planning, no aplica acá, donde solo importa si existe la foto
+        # "Despues" para poder verla, exista o no la de "Antes"). Mismo
+        # cruce que usa Planning (dimension_models.EjecucionFotografica),
+        # acotado al PDV y fecha de esta ruta en vez de un rango.
         fotos_femenino = dict(
             session.query(EjecucionFotografica.punto_venta_id, EjecucionFotografica.foto_despues_url)
             .filter(
                 EjecucionFotografica.punto_venta_id.in_(v["punto_venta_id"].unique().tolist()),
                 EjecucionFotografica.fecha == fecha,
                 EjecucionFotografica.categoria == "FEMENINO",
-                EjecucionFotografica.con_ejecucion.is_(True),
+                EjecucionFotografica.foto_despues_url.isnot(None),
             )
             .all()
         )
