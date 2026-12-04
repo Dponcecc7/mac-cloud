@@ -33,6 +33,7 @@
     .nav-user button.salir { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); color:#e0ecf8; font:inherit; font-size:12px; font-weight:700; padding:6px 12px; border-radius:7px; cursor:pointer; transition:background .15s, color .15s; }
     .nav-user button.salir:hover { background:rgba(255,255,255,.2); color:#fff; }
     .pill { background:rgba(255,255,255,.12); color:#eaf3fb; padding:4px 11px; border-radius:999px; font-size:11px; font-weight:700; text-transform:uppercase; }
+    .avatar { display:none; }
 
     h1.title { font-size:20px; margin:0 0 14px; }
     nav.tabs { display:flex; gap:6px; font-size:12.5px; margin-bottom:18px; flex-wrap:wrap; }
@@ -88,12 +89,28 @@
       header.top { padding:14px 16px; }
       nav.links { display:contents; font-size:12.5px; }
       .brand { order:1; }
-      .nav-user { order:2; padding-left:0; border-left:none; }
-      .nav-pages { order:3; flex-basis:100%; width:100%; }
-      .nav-pages a { padding:5px 9px; }
+      .nav-pages { order:2; width:auto; flex-basis:auto; margin-left:auto; }
+      .nav-pages a { padding:0; }
       .nav-pages a:not(:first-child) { display:none; }
-      .nav-pages a:first-child { font-size:0; }
-      .nav-pages a:first-child::before { content:"🏠 Inicio"; font-size:13px; }
+      .nav-pages a:first-child {
+        font-size:0; display:flex; align-items:center; opacity:1;
+        background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2);
+        padding:6px 13px; border-radius:10px;
+      }
+      .nav-pages a:first-child::before { content:"🏠 Inicio"; font-size:12.5px; font-weight:700; }
+      .nav-user {
+        order:3; flex-basis:100%; width:100%; padding-left:0; border-left:none;
+        margin-top:10px; background:rgba(255,255,255,.1); border-radius:10px; padding:6px 8px;
+      }
+      .nav-user .avatar {
+        order:1; display:flex; align-items:center; justify-content:center;
+        width:24px; height:24px; border-radius:50%; background:rgba(255,255,255,.18);
+        font-size:11.5px; font-weight:800; flex:none;
+      }
+      .nav-user .correo { order:2; }
+      .nav-user .pill { order:3; }
+      .nav-user .theme-toggle { order:4; margin-left:auto; }
+      .nav-user form { order:5; margin:0 !important; }
     }
     label.field { display:flex; flex-direction:column; gap:4px; font-size:11px; font-weight:700; color:var(--muted); }
     .ipt-filtro { font:inherit; font-size:12px; padding:6px 8px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
@@ -153,10 +170,11 @@
           {% if usuario.rol == "admin" %}<a href="{{ url_for('admin.usuarios') }}">Usuarios</a>{% endif %}
         </div>
         <div class="nav-user">
+          <span class="avatar" aria-hidden="true">{{ usuario.email[0]|upper }}</span>
           <button type="button" class="theme-toggle">🌙</button>
           <span class="correo" title="{{ usuario.email }}">{{ usuario.email.split('@')[0] }}</span>
           <span class="pill">{{ usuario.rol }}</span>
-          <form method="post" action="{{ url_for('auth.logout') }}" style="margin:0;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="salir" type="submit">Salir</button></form>
+          <form method="post" action="{{ url_for('auth.logout') }}" style="margin:0;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="salir" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true" style="vertical-align:-2px; margin-right:4px;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Salir</button></form>
         </div>
       </nav>
     </div>
