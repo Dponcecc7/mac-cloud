@@ -65,15 +65,17 @@ def test_cliente_ve_equipo_de_su_supervisor_asignado(app_ctx):
     assert "personas.dni" in sql  # también incluye al supervisor mismo, no solo su equipo
 
 
-def test_cliente_normaliza_ceros_a_la_izquierda(app_ctx):
-    # Mismo gotcha de siempre (Persona.dni/supervisor_dni nunca tienen cero
-    # a la izquierda) -- si un admin tipea el DNI real "09919446" al elegir
-    # el supervisor, debe normalizarse igual que dni_asociado.
-    cliente = _crear_cliente(["09919446"])
-    cond = condicion_scope(Persona, cliente)
-    compilado = str(cond.compile(compile_kwargs={"literal_binds": True}))
+def test_cliente_tolera_con_o_sin_cero_a_la_izquierda(app_ctx):
+    # Mismo arreglo que el branch de "supervisor" (Davor, 2026-12-04,
+    # hallazgo real con Edith Camacho) -- se arman las 2 variantes del DNI
+    # elegido (tal cual + zfill(8)) y se matchea contra cualquiera de las
+    # dos -- con el supervisor elegido SIN el cero (el caso real: un admin
+    # tipeó el DNI de un supervisor sin su cero real) salen las 2 formas,
+    # así que matchea sin importar si Persona.supervisor_dni lo tiene o no.
+    cliente = _crear_cliente(["9919446"])
+    compilado = str(condicion_scope(Persona, cliente).compile(compile_kwargs={"literal_binds": True}))
     assert "'9919446'" in compilado
-    assert "'09919446'" not in compilado
+    assert "'09919446'" in compilado
 
 
 def test_cliente_con_varios_supervisores_ve_ambos_equipos(app_ctx):

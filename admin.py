@@ -56,19 +56,20 @@ def usuarios():
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         rol = request.form.get("rol", "supervisor")
+        # Davor, 2026-12-04 (hallazgo real: Edith Camacho, supervisora,
+        # viendo 0 personas) -- esto ANTES le quitaba el cero a la
+        # izquierda acá mismo ("09919446" -> "9919446"), asumiendo que
+        # Persona.supervisor_dni nunca lo tenía (cierto solo mientras el
+        # ETL de carga masiva lo truncaba -- ya corregido, ver
+        # parseo_headcount.py/motor_clasificacion.py). Edith SÍ tiene un
+        # cero real (su DNI es 09919446, coincide con lo que su equipo
+        # trae en supervisor_dni), pero quedó guardada como "9919446" --
+        # nunca volvía a calzar. Ahora se guarda TAL CUAL se tipeó, sin
+        # tocar ceros -- scoping.py tolera ambas formas al comparar, así
+        # que no hace falta adivinar acá cuál es la "correcta".
         dni_asociado = request.form.get("dni_asociado", "").strip() or None
-        # Persona.dni/supervisor_dni nunca tienen cero a la izquierda (vienen
-        # de pd.to_numeric(...).astype(str) en el ETL) -- si acá se guarda
-        # "09919446" tal cual viene del DNI real, la comparación en
-        # scoping.py nunca matchea y el supervisor ve 0 personas.
-        if dni_asociado:
-            dni_asociado = dni_asociado.lstrip("0") or "0"
         cliente_id_athena = request.form.get("cliente_id_athena", "").strip() or None
-        # Normalizados igual que dni_asociado -- mismo motivo (Persona.dni
-        # nunca tiene cero a la izquierda).
-        supervisores_visibles = [
-            d.strip().lstrip("0") or "0" for d in request.form.getlist("supervisores_visibles") if d.strip()
-        ]
+        supervisores_visibles = [d.strip() for d in request.form.getlist("supervisores_visibles") if d.strip()]
 
         if not email or not password:
             flash("Correo y contraseña son obligatorios.", "error")
@@ -147,11 +148,9 @@ def set_acceso_usuario(usuario_id):
     canales = {c.strip().upper() for c in request.form.getlist("canal_asignado") if c.strip()}
     canales_invalidos = canales - set(CANALES_ASIGNABLES)
     canal_asignado = ",".join(c for c in CANALES_ASIGNABLES if c in canales) or None
+    # Mismo motivo que en el alta (arriba) -- ya no se le quita el cero a la
+    # izquierda acá, scoping.py tolera ambas formas.
     dni_asociado = request.form.get("dni_asociado", "").strip() or None
-    if dni_asociado:
-        # Mismo motivo que en el alta (arriba): sin cero a la izquierda, para
-        # que matchee Persona.supervisor_dni en scoping.py.
-        dni_asociado = dni_asociado.lstrip("0") or "0"
 
     if cliente_id_athena and not cliente_id_athena.isdigit():
         flash("El cliente ID de Athena tiene que ser un número.", "error")
@@ -178,9 +177,9 @@ def set_supervisores_visibles(usuario_id):
         flash("Solo aplica a usuarios con rol Cliente o Coordinador.", "error")
         return redirect(url_for("admin.usuarios"))
 
-    dnis = [
-        d.strip().lstrip("0") or "0" for d in request.form.getlist("supervisores_visibles") if d.strip()
-    ]
+    # Mismo motivo que en set_acceso_usuario()/usuarios() de arriba -- ya no
+    # se le quita el cero a la izquierda, scoping.py tolera ambas formas.
+    dnis = [d.strip() for d in request.form.getlist("supervisores_visibles") if d.strip()]
     UsuarioSupervisorVisible.query.filter_by(usuario_id=usuario.id).delete()
     for dni in dnis:
         db.session.add(UsuarioSupervisorVisible(usuario_id=usuario.id, supervisor_dni=dni))

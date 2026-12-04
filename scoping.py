@@ -43,19 +43,29 @@ def condicion_scope(persona_model, usuario_actual):
     if usuario_actual.rol == "admin":
         return None
     if usuario_actual.rol == "supervisor" and usuario_actual.dni_asociado:
-        # Persona.dni/supervisor_dni salen del ETL vía pd.to_numeric(...).astype(str)
-        # -- eso pierde cualquier cero a la izquierda ("09919446" -> "9919446").
-        # Si dni_asociado se cargó con el cero (tal como venía en el Excel/DNI
-        # real), la comparación exacta nunca matcheaba y el supervisor veía
-        # 0 personas en vez de un error visible. Se normaliza acá para que
-        # ambos lados comparen igual sin importar cómo se haya tipeado.
-        dni_normalizado = usuario_actual.dni_asociado.lstrip("0") or "0"
+        # Candidatos por ceros a la izquierda (Davor, 2026-12-04, hallazgo
+        # real: Edith Camacho, supervisora, viendo 0 personas) -- el ETL de
+        # carga masiva ANTES le quitaba cualquier cero a la izquierda a
+        # Persona.supervisor_dni (ya corregido, ver parseo_headcount.py/
+        # motor_clasificacion.py), así que admin.py ANTES le quitaba el
+        # mismo cero a dni_asociado al guardarlo, para que ambos lados
+        # calzaran. Eso se rompe apenas uno de los dos lados queda con el
+        # cero real y el otro sin él (el caso real de Edith: su equipo
+        # trae supervisor_dni="09919446", pero su dni_asociado había
+        # quedado guardado como "9919446"). En vez de adivinar cuál
+        # convención tiene cada dato (viejo truncado vs. nuevo sin tocar),
+        # se arman las 2 variantes razonables de dni_asociado (tal cual se
+        # guardó, y rellenado a 8 dígitos) y se matchea contra CUALQUIERA
+        # de las dos -- tolera ambas convenciones sin tener que migrar
+        # datos viejos.
+        dni_tal_cual = usuario_actual.dni_asociado.strip()
+        candidatos = {dni_tal_cual, dni_tal_cual.zfill(8)}
         # Excluir al propio supervisor de su equipo -- en el Maestro
         # Headcount algunos supervisores quedaron con su propio DNI como
         # supervisor_dni (auto-referenciado), y sin este filtro se veían a
         # sí mismos en su propia lista de mercaderistas (Davor, 2026-08-24:
         # "no tendria sentido").
-        return (persona_model.supervisor_dni == dni_normalizado) & (persona_model.dni != dni_normalizado)
+        return persona_model.supervisor_dni.in_(candidatos) & persona_model.dni.notin_(candidatos)
     if usuario_actual.rol in ("cliente", "coordinador"):
         # A diferencia de "supervisor" (un solo dni_asociado, el propio),
         # un cliente/coordinador puede tener VARIOS supervisores asignados
@@ -71,10 +81,13 @@ def condicion_scope(persona_model, usuario_actual):
         # otros roles; un cliente/coordinador nuevo sin configurar es
         # justamente el caso donde hay que pecar de restrictivo, no de
         # expuesto).
-        dnis = [
-            s.supervisor_dni.lstrip("0") or "0"
-            for s in UsuarioSupervisorVisible.query.filter_by(usuario_id=usuario_actual.id).all()
-        ]
+        # Mismas 2 variantes por DNI que el branch de "supervisor" de arriba
+        # (tal cual se guardó + relleno a 8 dígitos) -- mismo motivo, mismo
+        # arreglo (Davor, 2026-12-04).
+        dnis = set()
+        for s in UsuarioSupervisorVisible.query.filter_by(usuario_id=usuario_actual.id).all():
+            dni_tal_cual = s.supervisor_dni.strip()
+            dnis.update({dni_tal_cual, dni_tal_cual.zfill(8)})
         return (persona_model.supervisor_dni.in_(dnis)) | (persona_model.dni.in_(dnis))
     canales = canales_asignados_de(usuario_actual)
     if canales:

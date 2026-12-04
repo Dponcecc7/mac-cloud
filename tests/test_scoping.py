@@ -37,21 +37,31 @@ def test_supervisor_con_dni_asociado_se_acota_a_su_equipo():
     sql = str(cond)
     assert "supervisor_dni" in sql
     # Se excluye a si mismo de su propio equipo (auto-referencia real en
-    # el Maestro Headcount, Davor 2026-08-24: "no tendria sentido").
-    assert "personas.dni !=" in sql or "personas.dni <>" in sql or "!=" in sql
+    # el Maestro Headcount, Davor 2026-08-24: "no tendria sentido") -- via
+    # NOT IN (ver test_dni_asociado_tolera_con_o_sin_cero_a_la_izquierda),
+    # no "!=", desde que se toleran 2 variantes de DNI a la vez.
+    assert "personas.dni NOT IN" in sql
 
 
-def test_dni_asociado_con_ceros_a_la_izquierda_se_normaliza():
-    # Persona.dni/supervisor_dni salen sin cero a la izquierda del ETL --
-    # sin normalizar esto el supervisor veia 0 personas.
-    supervisor = UsuarioFalso("supervisor", dni_asociado="09919446")
-    cond = condicion_scope(Persona, supervisor)
-    # No hay forma limpia de leer el valor "bindeado" de un BinaryExpression
-    # sin compilarlo -- se compila con literal_binds para verificar el
-    # valor real que va a viajar a Postgres.
-    compilado = cond.compile(compile_kwargs={"literal_binds": True})
-    assert "'9919446'" in str(compilado)
-    assert "'09919446'" not in str(compilado)
+def test_dni_asociado_tolera_con_o_sin_cero_a_la_izquierda():
+    # Hallazgo real (Davor, 2026-12-04): Edith Camacho, supervisora, veía 0
+    # personas -- su equipo trae supervisor_dni="09919446" (con el cero
+    # real), pero su dni_asociado había quedado guardado como "9919446"
+    # (sin él, por una normalización vieja en admin.py que ya no corre).
+    # Ahora se arman las 2 variantes (tal cual + zfill(8)) y se matchea
+    # contra CUALQUIERA de las dos -- zfill(8) solo RELLENA, nunca recorta,
+    # así que con dni_asociado="9919446" (sin el cero) salen las 2 formas;
+    # con "09919446" (ya con el cero) zfill(8) es un no-op y sale solo esa,
+    # que de todos modos matchea directo contra lo que Edith tiene guardado
+    # de verdad en supervisor_dni.
+    supervisor_sin_cero = UsuarioFalso("supervisor", dni_asociado="9919446")
+    compilado_sin_cero = str(condicion_scope(Persona, supervisor_sin_cero).compile(compile_kwargs={"literal_binds": True}))
+    assert "'9919446'" in compilado_sin_cero
+    assert "'09919446'" in compilado_sin_cero
+
+    supervisor_con_cero = UsuarioFalso("supervisor", dni_asociado="09919446")
+    compilado_con_cero = str(condicion_scope(Persona, supervisor_con_cero).compile(compile_kwargs={"literal_binds": True}))
+    assert "'09919446'" in compilado_con_cero
 
 
 def test_analista_de_canal_usa_condicion_canal():
