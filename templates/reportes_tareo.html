@@ -43,7 +43,7 @@
     nav.tabs a.active { color:#fff; background:var(--brand); border-color:var(--brand); font-weight:700; }
 
     .top-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
-    .top-actions input[type=month] { font:inherit; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+    .top-actions input[type=month], .top-actions input[type=date] { font:inherit; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
     .btn { cursor:pointer; font-size:13px; font-weight:700; padding:9px 18px; border-radius:8px; border:none; text-decoration:none; display:inline-block; }
     .btn.primary { background:var(--brand); color:#fff; }
     .btn.ghost { background:var(--card); border:1px solid var(--line); color:var(--ink); }
@@ -120,7 +120,8 @@
       .nav-pages a:first-child::before { content:"🏠 Inicio"; font-size:12.5px; font-weight:700; }
       .nav-user { display:none; }
       .top-actions { flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; }
-      .top-actions input[type=month] { width:auto; flex:1 1 120px; min-height:38px; font-size:13px; padding:6px 8px; }
+      .top-actions input[type=month], .top-actions input[type=date] { width:auto; flex:1 1 120px; min-height:38px; font-size:13px; padding:6px 8px; }
+      .top-actions .btn { min-height:38px; font-size:12.5px; padding:8px 12px; text-align:center; }
       .top-actions .btn.ghost { text-align:center; min-height:38px; line-height:22px; font-size:12.5px; padding:6px 12px; }
       .filtros-admin { flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; }
       .filtros-admin select, .filtros-admin input[type=text] { max-width:160px; width:auto; min-height:38px; font-size:12.5px; padding:6px 8px; }
@@ -175,13 +176,11 @@
     </nav>
 
     <div class="top-actions">
-      <form method="get" style="display:flex; gap:8px; align-items:center;">
-        <label style="font-size:11px; font-weight:700; color:var(--muted);">Desde
-          <input type="date" name="desde" value="{{ desde.isoformat() }}" onchange="this.form.submit()">
-        </label>
-        <label style="font-size:11px; font-weight:700; color:var(--muted);">Hasta
-          <input type="date" name="hasta" value="{{ hasta.isoformat() }}" onchange="this.form.submit()">
-        </label>
+      <form method="get" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <input type="date" name="desde" value="{{ desde.isoformat() }}">
+        <span style="color:var(--muted);">→</span>
+        <input type="date" name="hasta" value="{{ hasta.isoformat() }}">
+        <button class="btn primary" type="submit">Aplicar</button>
       </form>
       <a class="btn ghost" href="{{ url_for('reportes.tareo_exportar', desde=desde.isoformat(), hasta=hasta.isoformat()) }}">↓ Exportar Excel</a>
     </div>
