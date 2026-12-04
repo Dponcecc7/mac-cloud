@@ -91,8 +91,8 @@
       .nav-pages a:not(:first-child) { display:none; }
       .nav-pages a:first-child { font-size:0; }
       .nav-pages a:first-child::before { content:"🏠 Inicio"; font-size:13px; }
-      nav.tabs { gap:6px; margin-bottom:14px; }
-      nav.tabs a { padding:8px 12px; font-size:12.5px; }
+      nav.tabs { gap:6px; margin-bottom:14px; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px; }
+      nav.tabs a { padding:8px 12px; font-size:12.5px; flex-shrink:0; }
       .top-actions { flex-direction:column; align-items:stretch; gap:8px; }
       .top-actions input[type=date] { width:100%; min-height:44px; font-size:15px; }
       .filtros-admin { flex-direction:column; align-items:stretch; gap:8px; }
