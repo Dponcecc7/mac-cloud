@@ -140,16 +140,29 @@
     var overlay = document.createElement("div");
     overlay.className = "overlay-menu-movil";
     document.body.appendChild(overlay);
+    // El padding-top del panel (CSS) era un numero fijo adivinado para
+    // que el titulo/primera pestaña no quedaran tapados detras del header
+    // real -- Davor, 2026-12-04: "el panel aun no se ve bien" (el header
+    // real media mas que ese numero, así que "Reportes" quedaba oculto
+    // detras). Se mide el alto REAL del header acá, en vez de adivinar un
+    // valor fijo que nunca iba a servir igual en todas las paginas/
+    // dispositivos.
+    var header = document.querySelector("header.top");
+    function ajustarEspacioHeader() {
+      if (header) nav.style.paddingTop = (header.offsetHeight + 14) + "px";
+    }
     function cerrar() {
       nav.classList.remove("abierto");
       overlay.classList.remove("abierto");
     }
     function alternar() {
+      ajustarEspacioHeader();
       nav.classList.toggle("abierto");
       overlay.classList.toggle("abierto");
     }
     boton.addEventListener("click", alternar);
     overlay.addEventListener("click", cerrar);
+    window.addEventListener("resize", ajustarEspacioHeader);
     // Al elegir una pestaña el navegador ya se va a ir a otra página -- esto
     // es solo para que no quede "abierto" un instante antes de navegar.
     nav.querySelectorAll("a").forEach(function (a) { a.addEventListener("click", cerrar); });
