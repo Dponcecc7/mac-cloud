@@ -293,6 +293,16 @@ def create_app():
         # 2026-08-22: el periodo (desde/hasta) ahora es seleccionable -- antes
         # el indicador de efectividad mezclaba TODO el historico desde el
         # inicio del sistema en un solo numero, sin poder acotarlo.
+        # Saludo del inicio móvil (Davor, 2026-12-04: "decir el nombre de
+        # la persona que entra") -- Usuario no guarda un nombre propio
+        # (solo email/rol), así que se deriva del prefijo del correo, mismo
+        # dato que ya muestra el header ("davor.ponce" en vez del email
+        # completo) -- acá además se separa por "." y se usa solo la
+        # primera palabra, capitalizada ("Davor"), para que suene a saludo
+        # y no a nombre de usuario.
+        _prefijo_correo = current_user.email.split("@")[0]
+        _partes_nombre = _prefijo_correo.replace(".", " ").replace("_", " ").split()
+        nombre_saludo = _partes_nombre[0].capitalize() if _partes_nombre else _prefijo_correo
         hoy_peru = dt.datetime.now(PERU_TZ).date()
         try:
             hasta = dt.date.fromisoformat(request.args.get("hasta", "")) if request.args.get("hasta") else hoy_peru
@@ -454,7 +464,7 @@ def create_app():
 
         if not filas:
             return render_template(
-                "dashboard.html", usuario=current_user, hay_datos=False,
+                "dashboard.html", usuario=current_user, hay_datos=False, nombre_saludo=nombre_saludo,
                 periodo_desde=desde, periodo_hasta=hasta, periodo_args=periodo_args, presets=presets,
                 filtro_args=filtro_args, roles_disponibles=roles_disponibles,
                 regiones_disponibles=regiones_disponibles, supervisores_disponibles=supervisores_disponibles,
@@ -791,7 +801,7 @@ def create_app():
             "ratio_por_ciudad": ratio_por_ciudad,
         }
         return render_template(
-            "dashboard.html", usuario=current_user, hay_datos=True, data=data,
+            "dashboard.html", usuario=current_user, hay_datos=True, data=data, nombre_saludo=nombre_saludo,
             periodo_desde=desde, periodo_hasta=hasta, periodo_args=periodo_args, presets=presets,
             filtro_args=filtro_args, roles_disponibles=roles_disponibles,
             regiones_disponibles=regiones_disponibles, supervisores_disponibles=supervisores_disponibles,

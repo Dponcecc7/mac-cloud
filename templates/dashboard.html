@@ -112,14 +112,44 @@
     .grid4 .panel { display:flex; flex-direction:column; }
     @media (max-width: 860px) { .grid2, .grid4 { grid-template-columns:1fr; } .wrap { padding:0 16px 40px; } }
 
+    /* Inicio móvil (Davor, 2026-12-04: "para la version movil, tiene que
+       ser asi -- decir el nombre de la persona que entra, y con opciones
+       para que se vaya a la pestaña que desea") -- en escritorio no se ve
+       (oculto acá, mostrado solo dentro del media query de abajo); en
+       celular reemplaza TODO el contenido normal del Dashboard
+       (.contenido-escritorio, oculto en celular) por un saludo + una
+       tarjeta grande por sección, igual de fácil de tocar que la barra de
+       pestañas de arriba era difícil (se achicaba y se partía en 2 líneas,
+       Davor: screenshot de la barra apretada) -- la barra de pestañas
+       (.nav-pages) también se oculta en celular, ya que estas tarjetas
+       cubren la misma necesidad de navegación, sin repetirla 2 veces. */
+    .inicio-movil { display:none; }
+
     @media (max-width: 700px) {
       .wrap { padding:0 12px 40px; }
       header.top { padding:14px 16px; }
       nav.links { display:contents; font-size:12.5px; }
       .brand { order:1; }
       .nav-user { order:2; padding-left:0; border-left:none; }
-      .nav-pages { order:3; flex-basis:100%; width:100%; }
-      .nav-pages a { padding:5px 9px; }
+      .nav-pages { display:none; }
+
+      .inicio-movil { display:block; }
+      .contenido-escritorio { display:none; }
+      .saludo { font-size:22px; margin:8px 0 2px; }
+      .subt { color:var(--muted); font-size:13.5px; margin:0 0 18px; }
+      .tarjetas-inicio { display:flex; flex-direction:column; gap:12px; }
+      .tarjeta-inicio {
+        background:var(--card); border-radius:16px; padding:20px 16px;
+        box-shadow:0 1px 3px rgba(35,25,10,.08); text-decoration:none; color:var(--ink);
+        text-align:center; display:flex; flex-direction:column; align-items:center; gap:4px;
+      }
+      .tarjeta-inicio:active { background:var(--bg); }
+      .tarjeta-inicio .icono {
+        font-size:26px; width:52px; height:52px; border-radius:50%; background:var(--bg);
+        display:flex; align-items:center; justify-content:center; margin-bottom:4px;
+      }
+      .tarjeta-inicio .titulo { font-weight:700; font-size:15px; }
+      .tarjeta-inicio .desc { color:var(--muted); font-size:12px; line-height:1.3; }
 
       .top-row { flex-direction:column; align-items:stretch; }
       .periodo-form { width:100%; }
@@ -229,6 +259,56 @@
   </header>
 
   <div class="wrap">
+    <div class="inicio-movil">
+      <h1 class="saludo">Hola, {{ nombre_saludo }}</h1>
+      <p class="subt">¿Qué quieres hacer hoy?</p>
+      <div class="tarjetas-inicio">
+        {% if tiene_acceso(usuario, 'personal') %}
+        <a class="tarjeta-inicio" href="{{ url_for('personal') }}">
+          <span class="icono">👥</span>
+          <span class="titulo">Personal</span>
+          <span class="desc">Consulta y administra a tu equipo</span>
+        </a>
+        {% endif %}
+        {% if tiene_acceso(usuario, 'asistencia') %}
+        <a class="tarjeta-inicio" href="{{ url_for('asistencia.reporte') }}">
+          <span class="icono">🕒</span>
+          <span class="titulo">Asistencia diaria</span>
+          <span class="desc">Revisa y marca la asistencia de hoy</span>
+        </a>
+        {% endif %}
+        {% if tiene_acceso(usuario, 'reportes') %}
+        <a class="tarjeta-inicio" href="{{ url_for('reportes.recomendaciones') }}">
+          <span class="icono">📊</span>
+          <span class="titulo">Reportes</span>
+          <span class="desc">Indicadores, cobertura y desempeño</span>
+        </a>
+        {% endif %}
+        {% if tiene_acceso(usuario, 'cargar_headcount') %}
+        <a class="tarjeta-inicio" href="{{ url_for('cargas.headcount_form') }}">
+          <span class="icono">⬆️</span>
+          <span class="titulo">Cargar Headcount</span>
+          <span class="desc">Sube o actualiza a tu personal</span>
+        </a>
+        {% endif %}
+        {% if tiene_acceso(usuario, 'historial') %}
+        <a class="tarjeta-inicio" href="{{ url_for('historial.listar') }}">
+          <span class="icono">📝</span>
+          <span class="titulo">Historial de cambios</span>
+          <span class="desc">Qué cambió y cuándo</span>
+        </a>
+        {% endif %}
+        {% if usuario.rol == "admin" %}
+        <a class="tarjeta-inicio" href="{{ url_for('admin.usuarios') }}">
+          <span class="icono">👤</span>
+          <span class="titulo">Usuarios</span>
+          <span class="desc">Administra accesos al sistema</span>
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="contenido-escritorio">
     <div class="top-row">
       <h1 class="title">Asistencia</h1>
       <form class="periodo-form" method="get">
@@ -502,6 +582,7 @@
         </div>
       </div>
     {% endif %}
+    </div>
   </div>
 <script>
 function toggleMotivo(i) {
