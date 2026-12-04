@@ -125,6 +125,36 @@
     resetearLuegoDe(8000, botones);
   });
 
+  // ---- Menu de subpestañas en celular (drawer) (Davor, 2026-12-04: "mejor
+  // asi como el video, dale click a las 3 rallitas, se abre las subpestañas
+  // y selecciono la que quiero" -- reemplaza el primer intento, una fila
+  // deslizable, que tampoco convenció) -- el botón ☰ abre nav.tabs como un
+  // panel lateral (ver CSS .btn-menu-movil/nav.tabs.abierto en cada
+  // plantilla); el overlay de fondo se crea acá mismo, una sola vez, para
+  // no tener que agregar ese <div> a mano en cada una de las 19 páginas
+  // que usan este botón.
+  document.addEventListener("DOMContentLoaded", function () {
+    var boton = document.querySelector(".btn-menu-movil");
+    var nav = document.querySelector("nav.tabs");
+    if (!boton || !nav) return;
+    var overlay = document.createElement("div");
+    overlay.className = "overlay-menu-movil";
+    document.body.appendChild(overlay);
+    function cerrar() {
+      nav.classList.remove("abierto");
+      overlay.classList.remove("abierto");
+    }
+    function alternar() {
+      nav.classList.toggle("abierto");
+      overlay.classList.toggle("abierto");
+    }
+    boton.addEventListener("click", alternar);
+    overlay.addEventListener("click", cerrar);
+    // Al elegir una pestaña el navegador ya se va a ir a otra página -- esto
+    // es solo para que no quede "abierto" un instante antes de navegar.
+    nav.querySelectorAll("a").forEach(function (a) { a.addEventListener("click", cerrar); });
+  });
+
   // ---- Auto-cierre de mensajes flash de exito (los de error quedan) -----
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".flash.ok").forEach(function (el) {
