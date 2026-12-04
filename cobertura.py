@@ -186,6 +186,16 @@ def matriz_cobertura(desde, hasta, usuario_actual, rol_filtro=None, region_filtr
     return personas, fechas, celdas, categorias
 
 
+def _formatear_duracion(delta):
+    """timedelta -> "1h 20min" / "45 min" -- Davor, 2026-12-04, "Ruta
+    mercaderista": tiempo real que pasó en el PDV (hora_fin - hora_inicio).
+    Negativo (reloj desincronizado o dato crudo raro) se muestra como 0 min
+    en vez de un número negativo sin sentido."""
+    minutos = max(0, round(delta.total_seconds() / 60))
+    horas, resto = divmod(minutos, 60)
+    return f"{horas}h {resto:02d}min" if horas else f"{resto} min"
+
+
 def marcaciones_del_dia(fecha, usuario_actual, dni_filtro=None, rol_filtro=None, region_filtro=None, supervisor_filtro=None, ciudad_filtro=None, canal_filtro=None):
     """Detalle fila por fila de cada marcación GPS (visita a PDV) de un día
     puntual -- a diferencia de matriz_cobertura() (resumen agregado, un
@@ -264,6 +274,16 @@ def marcaciones_del_dia(fecha, usuario_actual, dni_filtro=None, rol_filtro=None,
                 "cadena": row["cadena"] if pd.notna(row["cadena"]) else None,
                 "geofence_ok": bool(row["geofence_ok"]),
                 "distancia": None if pd.isna(row["distancia_metros_inicio"]) else round(row["distancia_metros_inicio"]),
+                # "Tiempo en PDV" (Davor, 2026-12-04: "Elimina distancia,
+                # mejor coloca ahi el tiempo en el PDV") -- reemplaza la
+                # columna de distancia en la tabla; la distancia en sí
+                # queda igual arriba (se usa en el tooltip de "Fuera de
+                # rango"). None mientras la visita sigue "en curso" (sin
+                # hora_fin válida todavía), igual que `hora_fin`.
+                "tiempo_pdv": (
+                    _formatear_duracion(row["hora_fin_td"] - row["hora_inicio_td"])
+                    if pd.notna(row["hora_fin_valida"]) else None
+                ),
             }
             for _, row in grupo.sort_values("hora_inicio_td").iterrows()
         ]

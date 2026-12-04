@@ -1390,34 +1390,38 @@ def _fecha_desde_query():
         return hoy, hoy.isoformat()
 
 
+def _marcaciones_dni_foco():
+    """`dni_foco`/`nombre_foco` de "Ver ruta del día" desde Cobertura (clic
+    en el número) -- acota a una sola persona. Mismo criterio de acceso que
+    reportes.ficha(): validar el scope acá, no solo confiar en dni_filtro de
+    marcaciones_del_dia() (que en _cargar_visitas se salta condicion_scope
+    cuando hay dni_filtro -- sin este chequeo cualquier usuario logueado
+    podría ver la ruta de cualquier DNI armando la URL a mano). Factorizado
+    (Davor, 2026-12-04) para que marcaciones_exportar() valide exactamente
+    igual, sin duplicar la lógica de seguridad."""
+    dni_foco = request.args.get("dni") or None
+    if not dni_foco:
+        return None, None
+    session = get_session()
+    try:
+        query = session.query(Persona).filter(Persona.dni == dni_foco)
+        cond_scope = condicion_scope(Persona, current_user)
+        if cond_scope is not None:
+            query = query.filter(cond_scope)
+        persona_foco = query.first()
+    finally:
+        session.close()
+    if persona_foco:
+        return dni_foco, persona_foco.nombre_completo
+    flash("No se encontró a esa persona o no tenés acceso a su ruta.", "error")
+    return None, None
+
+
 @bp.get("/marcaciones")
 @requiere_pagina("reportes_marcaciones")
 def marcaciones():
     fecha, fecha_str = _fecha_desde_query()
-
-    # "Ver ruta del día" desde Cobertura (clic en el número) -- acota a una
-    # sola persona. Mismo criterio de acceso que reportes.ficha(): validar
-    # el scope acá, no solo confiar en dni_filtro de marcaciones_del_dia()
-    # (que en _cargar_visitas se salta condicion_scope cuando hay dni_filtro
-    # -- sin este chequeo cualquier usuario logueado podría ver la ruta de
-    # cualquier DNI armando la URL a mano).
-    dni_foco = request.args.get("dni") or None
-    nombre_foco = None
-    if dni_foco:
-        session = get_session()
-        try:
-            query = session.query(Persona).filter(Persona.dni == dni_foco)
-            cond_scope = condicion_scope(Persona, current_user)
-            if cond_scope is not None:
-                query = query.filter(cond_scope)
-            persona_foco = query.first()
-        finally:
-            session.close()
-        if persona_foco:
-            nombre_foco = persona_foco.nombre_completo
-        else:
-            flash("No se encontró a esa persona o no tenés acceso a su ruta.", "error")
-            dni_foco = None
+    dni_foco, nombre_foco = _marcaciones_dni_foco()
 
     filtro_args, roles_disp, regiones_disp, supervisores_disp, ciudades_disp, canales_disp = _filtros_admin()
     personas, ultima_sync = marcaciones_del_dia(
@@ -1432,6 +1436,54 @@ def marcaciones():
         regiones_disponibles=regiones_disp, supervisores_disponibles=supervisores_disp,
         ciudades_disponibles=ciudades_disp, canales_disponibles=canales_disp,
         ultima_sync=ultima_sync,
+    )
+
+
+@bp.get("/marcaciones/exportar")
+@requiere_pagina("reportes_marcaciones")
+def marcaciones_exportar():
+    """Davor, 2026-12-04: "Coloca opción de exportar en excel" en Ruta
+    mercaderista -- mismos filtros/scope/dni_foco que la vista web (ver
+    _marcaciones_dni_foco()), una fila por marcación (DNI/mercaderista
+    repetido en cada una, a diferencia de la tabla web que solo lo muestra
+    en la primera fila de la persona -- un Excel se filtra/ordena mejor
+    así, sin celdas en blanco que confundan)."""
+    fecha, fecha_str = _fecha_desde_query()
+    dni_foco, _nombre_foco = _marcaciones_dni_foco()
+    filtro_args, *_resto = _filtros_admin()
+    personas, _ultima_sync = marcaciones_del_dia(
+        fecha, current_user, dni_filtro=dni_foco,
+        rol_filtro=filtro_args["rol"], region_filtro=filtro_args["region"], supervisor_filtro=filtro_args["supervisor"],
+        ciudad_filtro=filtro_args["ciudad"], canal_filtro=filtro_args["canal"],
+    )
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Ruta mercaderista"
+    ws.append([
+        "DNI", "Mercaderista", "Ciudad", "Supervisor", "Hora inicio", "Hora fin",
+        "Canal", "Punto de venta", "Cadena", "Tiempo en PDV", "Fuera de rango",
+    ])
+    for celda in ws[1]:
+        celda.font = Font(bold=True)
+    for p in personas:
+        for m in p["marcaciones"]:
+            ws.append(fila_segura([
+                p["dni"], (p["nombre"] or "").title(), (p["ciudad"] or "").title(), (p["supervisor"] or "").title(),
+                (m["hora_inicio"] or "")[:5], m["hora_fin"][:5] if m["hora_fin"] else "En curso",
+                (m["canal"] or "").title(), m["punto_venta"] or "", (m["cadena"] or "").title(),
+                m["tiempo_pdv"] or "", "Sí" if not m["geofence_ok"] else "No",
+            ]))
+    anchos = [11, 26, 14, 20, 11, 11, 13, 30, 20, 13, 13]
+    for i, ancho in enumerate(anchos, start=1):
+        ws.column_dimensions[ws.cell(row=1, column=i).column_letter].width = ancho
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return send_file(
+        buf, as_attachment=True, download_name=f"Ruta_Mercaderista_{fecha_str}.xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
 
 

@@ -57,10 +57,16 @@
        borde vertical declarado es tr.persona-primera td { border-top },
        que con esto se ve un pelo más grueso en esa fila en vez de
        fusionarse con el border-bottom de la fila anterior) pero sticky sí
-       funciona. */
-    table { border-collapse:separate; border-spacing:0; width:100%; font-size:12px; }
+       funciona. table-layout:fixed + el <colgroup> de la tabla (Davor,
+       2026-12-04: "que todo se vea en la misma vista, sin deslizar al
+       lado derecho") -- sin esto, Punto de venta/Cadena con texto largo
+       estiraban la tabla entera más allá del ancho del panel y obligaban
+       a scrollear para ver las columnas de la derecha; ahora esas 2
+       columnas (clase "wrap") saltan de línea en vez de ensanchar. */
+    table { border-collapse:separate; border-spacing:0; width:100%; table-layout:fixed; font-size:12px; }
     th { text-align:left; padding:7px 9px; font-size:10px; text-transform:uppercase; letter-spacing:.02em; color:var(--muted); font-weight:700; border-bottom:2px solid var(--line); white-space:nowrap; background:var(--card); position:sticky; top:0; }
-    td { padding:6px 9px; border-bottom:1px solid var(--line); white-space:nowrap; }
+    td { padding:6px 9px; border-bottom:1px solid var(--line); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    td.wrap { white-space:normal; word-break:break-word; }
     td.info a { color:var(--ink); text-decoration:none; font-weight:600; }
     td.info a:hover { color:var(--brand); text-decoration:underline; }
     th.info, td.info { position:sticky; left:0; background:var(--card); z-index:1; }
@@ -155,6 +161,9 @@
       {% if ultima_sync %}
       <span class="stat-pill">Datos hasta las {{ ultima_sync.strftime('%H:%M') }}</span>
       {% endif %}
+      {% if personas %}
+      <a class="btn ghost" href="{{ url_for('reportes.marcaciones_exportar', fecha=fecha_str, dni=dni_foco, supervisor=filtro_args.supervisor, region=filtro_args.region, rol=filtro_args.rol, ciudad=filtro_args.ciudad, canal=filtro_args.canal) }}">↓ Exportar Excel</a>
+      {% endif %}
     </div>
 
     {% if roles_disponibles and not dni_foco %}
@@ -197,9 +206,14 @@
       {% else %}
       <div class="table-wrap">
         <table>
+          <colgroup>
+            <col style="width:15%"><col style="width:7%"><col style="width:12%">
+            <col style="width:6%"><col style="width:6%"><col style="width:8%">
+            <col style="width:22%"><col style="width:14%"><col style="width:10%">
+          </colgroup>
           <tr>
             <th class="info">Mercaderista</th><th>Ciudad</th><th>Supervisor</th>
-            <th>Hora inicio</th><th>Hora fin</th><th>Canal</th><th>Punto de venta</th><th>Cadena</th><th>Distancia</th>
+            <th>Hora inicio</th><th>Hora fin</th><th>Canal</th><th>Punto de venta</th><th>Cadena</th><th>Tiempo en PDV</th>
           </tr>
           {% for p in personas %}
             {% for m in p.marcaciones %}
@@ -217,11 +231,11 @@
               <td>{{ (m.hora_inicio or '—')[:5] }}</td>
               <td>{{ m.hora_fin[:5] if m.hora_fin else 'En curso' }}</td>
               <td>{{ (m.canal or '—')|title }}</td>
-              <td>{{ m.punto_venta or '—' }}</td>
-              <td>{{ (m.cadena or '—')|title }}</td>
+              <td class="wrap">{{ m.punto_venta or '—' }}</td>
+              <td class="wrap">{{ (m.cadena or '—')|title }}</td>
               <td>
-                {{ m.distancia ~ ' m' if m.distancia is not none else '—' }}
-                {% if not m.geofence_ok %}<span class="badge bad">Fuera de rango</span>{% endif %}
+                {{ m.tiempo_pdv or '—' }}
+                {% if not m.geofence_ok %}<span class="badge bad" title="{{ (m.distancia ~ ' m del punto esperado') if m.distancia is not none else '' }}">Fuera de rango</span>{% endif %}
               </td>
             </tr>
             {% endfor %}
