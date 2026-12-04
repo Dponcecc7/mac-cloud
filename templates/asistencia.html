@@ -54,6 +54,25 @@
     .panel-title { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:700; margin:0 0 12px; }
     .form-row { display:grid; grid-template-columns:repeat(7, 1fr); gap:10px; align-items:end; }
     @media (max-width:1300px) { .form-row { grid-template-columns:repeat(4, 1fr); } }
+
+    /* Barra superior en celular (Davor, 2026-12-04: "en todas las pestañas
+       cambia el diseño de la barra superior, para regresar a la pantalla
+       de inicio nomas") -- mismo tratamiento que ya tienen el resto de
+       páginas: la barra de pestañas se reduce a un solo link ("Dashboard",
+       el primero de la lista) en vez de mostrar las 6-7 pestañas
+       apretadas; desde ahí entra a la pantalla de inicio con tarjetas
+       (ver dashboard.html) para ir a cualquier otra sección. */
+    @media (max-width: 700px) {
+      .wrap { padding:0 12px 40px; }
+      header.top { padding:14px 16px; }
+      nav.links { display:contents; font-size:12.5px; }
+      .brand { order:1; }
+      .nav-user { order:2; padding-left:0; border-left:none; }
+      .nav-pages { order:3; flex-basis:100%; width:100%; }
+      .nav-pages a { padding:5px 9px; }
+      .nav-pages a:not(:first-child) { display:none; }
+      .nav-pages a:first-child::before { content:"🏠 "; }
+    }
     label.field { display:flex; flex-direction:column; gap:4px; font-size:11px; font-weight:700; color:var(--muted); }
     .ipt-filtro { font:inherit; font-size:12px; padding:6px 8px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
     label.chk { flex-direction:row; align-items:center; gap:6px; }
