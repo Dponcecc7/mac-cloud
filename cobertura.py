@@ -12,6 +12,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+from sqlalchemy import func
 
 from dimension_models import EjecucionFotografica, Persona, Visita, get_session
 from fact_models import ClasificacionDiaria
@@ -66,6 +67,15 @@ def _cargar_visitas(desde, hasta, usuario_actual, dni_filtro=None,
     """Visitas [desde, hasta] con nombre/región/ciudad ya unidos, acotadas al
     scope de `usuario_actual` (o a un solo `dni_filtro`). Devuelve un
     DataFrame vacío (sin columnas) si no hay nada."""
+    # Join tolerante a ceros a la izquierda (Davor, 2026-12-07, hallazgo
+    # real: alguien con carnet de extranjería de 9 dígitos en Personas,
+    # pero Athena sincronizó la tabla `visitas` con un cero menos -- un
+    # JOIN por igualdad exacta la dejaba sin ruta/ejecución fotográfica
+    # en el reporte pese a tener visitas GPS reales. motor_clasificacion.py
+    # ya resuelve este mismo caso para ClasificacionDiaria remapeando por
+    # valor numérico; acá se hace el equivalente en SQL con
+    # ltrim(dni, '0'), que compara ambos lados sin ceros a la izquierda
+    # sin importar cuántos tenga cada uno.
     session = get_session()
     try:
         query = (
@@ -74,11 +84,11 @@ def _cargar_visitas(desde, hasta, usuario_actual, dni_filtro=None,
                 Visita.punto_venta_id, Visita.punto_venta, Visita.tipo_negocio, Visita.cadena, Visita.fecha_inicio,
                 Visita.hora_inicio, Visita.hora_fin, Visita.distancia_metros_inicio,
             )
-            .join(Persona, Persona.dni == Visita.dni)
+            .join(Persona, func.ltrim(Persona.dni, "0") == func.ltrim(Visita.dni, "0"))
             .filter(Visita.fecha_inicio >= desde, Visita.fecha_inicio <= hasta)
         )
         if dni_filtro:
-            query = query.filter(Visita.dni == dni_filtro)
+            query = query.filter(func.ltrim(Visita.dni, "0") == func.ltrim(dni_filtro, "0"))
         else:
             cond_scope = condicion_scope(Persona, usuario_actual)
             if cond_scope is not None:
@@ -246,8 +256,9 @@ def marcaciones_del_dia(fecha, usuario_actual, dni_filtro=None, rol_filtro=None,
         # silencio (dict-comprehension se queda con la última iterada).
         correcciones = {}
         ultima_sync = None
+        dnis_sin_ceros = [str(int(d)) for d in v["dni"].unique().tolist() if str(d).isdigit()]
         for c in session.query(ClasificacionDiaria).filter(
-            ClasificacionDiaria.dni.in_(v["dni"].unique().tolist()),
+            func.ltrim(ClasificacionDiaria.dni, "0").in_(dnis_sin_ceros),
             ClasificacionDiaria.fecha == fecha,
         ).all():
             if c.procesado_en and (ultima_sync is None or c.procesado_en > ultima_sync):
