@@ -300,7 +300,17 @@
             {{ (p.rol or "—")|title }}
             {% endif %}
           </td>
-          <td>{{ (p.canal or "—")|title }}</td>
+          <td>
+            {% if puede_editar %}
+            <select name="canal_{{ p.dni }}" class="zona-input canal-select" data-dni="{{ p.dni }}" form="form-todos">
+              {% for c in ["AUTOSERVICIO", "TRADICIONAL", "FARMACIA", "MULTICANAL"] %}
+              <option value="{{ c }}" {{ 'selected' if (p.canal or '')|upper == c else '' }}>{{ c|title }}</option>
+              {% endfor %}
+            </select>
+            {% else %}
+            {{ (p.canal or "—")|title }}
+            {% endif %}
+          </td>
           <td>
             {% if puede_editar %}
             <input type="hidden" name="dni" value="{{ p.dni }}" form="form-todos">
@@ -315,33 +325,34 @@
           <td>{{ (p.region or "—")|title }}</td>
           <td>{{ (p.ciudad or "—")|title }}</td>
           <td>
-            {% if edicion_multicanal %}
-            <input type="hidden" name="modo_canal_{{ p.dni }}" value="1" form="form-todos">
-            <label class="campo-mini-lbl">Tradicional<input type="text" name="zona_tradicional_{{ p.dni }}" class="zona-input" form="form-todos" value="{{ p.zona or '' }}"></label>
-            <label class="campo-mini-lbl">Farmacia/AU<input type="text" name="zona_farmacia_au_{{ p.dni }}" class="zona-input" form="form-todos" value="{{ zona_farmacia_au_actual }}"></label>
-            {% elif puede_editar %}
-            <input type="text" name="zona_{{ p.dni }}" class="zona-input" form="form-todos" value="{{ p.zona or '' }}">
+            {% if puede_editar %}
+            <div class="campo-multicanal" data-dni="{{ p.dni }}" {{ '' if edicion_multicanal else 'hidden' }}>
+              <label class="campo-mini-lbl">Tradicional<input type="text" name="zona_tradicional_{{ p.dni }}" class="zona-input" form="form-todos" value="{{ p.zona or '' }}"></label>
+              <label class="campo-mini-lbl">Farmacia/AU<input type="text" name="zona_farmacia_au_{{ p.dni }}" class="zona-input" form="form-todos" value="{{ zona_farmacia_au_actual }}"></label>
+            </div>
+            <input type="text" name="zona_{{ p.dni }}" class="zona-input campo-unicanal" data-dni="{{ p.dni }}" form="form-todos" value="{{ p.zona or '' }}" {{ 'hidden' if edicion_multicanal else '' }}>
             {% else %}
             <span class="sup-principal">{% if zon.principal_canal %}{{ zon.principal_canal }}: {% endif %}{{ (zon.principal or "—")|title }}</span>
             {% for canal, zona in zon.overrides %}<span class="sup-extra">{{ canal }}: {{ zona|title }}</span>{% endfor %}
             {% endif %}
           </td>
           <td>
-            {% if edicion_multicanal %}
-            <label class="campo-mini-lbl">Tradicional
-              <select name="supervisor_tradicional_{{ p.dni }}" class="zona-input" form="form-todos">
-                <option value="">—</option>
-                {% for sdni, nombre in supervisores_editables %}<option value="{{ sdni }}" {{ 'selected' if p.supervisor_dni == sdni else '' }}>{{ nombre|title }}</option>{% endfor %}
-              </select>
-            </label>
-            <label class="campo-mini-lbl">Farmacia/AU
-              <select name="supervisor_farmacia_au_{{ p.dni }}" class="zona-input" form="form-todos">
-                <option value="">—</option>
-                {% for sdni, nombre in supervisores_editables %}<option value="{{ sdni }}" {{ 'selected' if supervisor_farmacia_au_dni_actual == sdni else '' }}>{{ nombre|title }}</option>{% endfor %}
-              </select>
-            </label>
-            {% elif puede_editar %}
-            <select name="supervisor_{{ p.dni }}" class="zona-input" form="form-todos">
+            {% if puede_editar %}
+            <div class="campo-multicanal" data-dni="{{ p.dni }}" {{ '' if edicion_multicanal else 'hidden' }}>
+              <label class="campo-mini-lbl">Tradicional
+                <select name="supervisor_tradicional_{{ p.dni }}" class="zona-input" form="form-todos">
+                  <option value="">—</option>
+                  {% for sdni, nombre in supervisores_editables %}<option value="{{ sdni }}" {{ 'selected' if p.supervisor_dni == sdni else '' }}>{{ nombre|title }}</option>{% endfor %}
+                </select>
+              </label>
+              <label class="campo-mini-lbl">Farmacia/AU
+                <select name="supervisor_farmacia_au_{{ p.dni }}" class="zona-input" form="form-todos">
+                  <option value="">—</option>
+                  {% for sdni, nombre in supervisores_editables %}<option value="{{ sdni }}" {{ 'selected' if supervisor_farmacia_au_dni_actual == sdni else '' }}>{{ nombre|title }}</option>{% endfor %}
+                </select>
+              </label>
+            </div>
+            <select name="supervisor_{{ p.dni }}" class="zona-input campo-unicanal" data-dni="{{ p.dni }}" form="form-todos" {{ 'hidden' if edicion_multicanal else '' }}>
               <option value="">—</option>
               {% for sdni, nombre in supervisores_editables %}<option value="{{ sdni }}" {{ 'selected' if p.supervisor_dni == sdni else '' }}>{{ nombre|title }}</option>{% endfor %}
             </select>
@@ -354,7 +365,9 @@
           <td>{{ p.analista_propietario or "—" }}</td>
           {% if puede_editar %}
           <td>
-            {% if p.estado != "Activo" %}
+            {% if p.estado == "Activo" %}
+            <a href="{{ url_for('asistencia.horario_editar_form', dni=p.dni) }}" class="btn-reactivar" style="text-decoration:none; display:inline-block;">Horario</a>
+            {% else %}
             <form method="post" action="{{ url_for('personal_reactivar', **filtro_qs) }}" style="margin:0;"
                   onsubmit="return confirm('¿Reactivar a {{ p.nombre_completo|title }}? Vuelve a Activo, conservando su canal/zona/supervisor y patrón de horario actuales.');">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -379,6 +392,22 @@
     </div>
   </div>
 <script>
+// Canal editable en vivo (Davor, 2026-12-16: "que se haga por la misma
+// MAC", no por Excel) -- al cambiar el <select> de Canal a/desde
+// Multicanal, se muestran/ocultan los campos de Zona/Supervisor
+// correspondientes de esa misma fila (los de "Tradicional/Farmacia-AU"
+// o el campo único de siempre). Los campos que quedan ocultos NO se
+// borran -- da igual, el servidor decide cuáles leer según el Canal
+// final que mandó el <select>, no según cuál bloque esté visible.
+document.querySelectorAll('.canal-select').forEach(function (sel) {
+  sel.addEventListener('change', function () {
+    var dni = sel.dataset.dni;
+    var esMulti = sel.value === 'MULTICANAL';
+    document.querySelectorAll('.campo-multicanal[data-dni="' + dni + '"]').forEach(function (el) { el.hidden = !esMulti; });
+    document.querySelectorAll('.campo-unicanal[data-dni="' + dni + '"]').forEach(function (el) { el.hidden = esMulti; });
+  });
+});
+
 function togglePanel(campo) {
   document.querySelectorAll('.ms-panel').forEach(function (p) { if (p.id !== 'panel-' + campo) p.classList.remove('abierto'); });
   document.getElementById('panel-' + campo).classList.toggle('abierto');

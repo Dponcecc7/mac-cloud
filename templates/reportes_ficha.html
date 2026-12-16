@@ -718,7 +718,7 @@
     </div>
 
     <div class="panel">
-      <p class="panel-title">Patrón recurrente actual</p>
+      <p class="panel-title">Patrón recurrente actual{% if usuario.rol in ("analista", "admin") %} <a href="{{ url_for('asistencia.horario_editar_form', dni=persona.dni) }}" style="font-weight:700; font-size:12px;">✎ Editar horario</a>{% endif %}</p>
       <div class="table-wrap">
         <table>
           <tr>

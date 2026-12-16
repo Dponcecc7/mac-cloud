@@ -1061,11 +1061,20 @@ def create_app():
             for dni in dnis:
                 if dni not in personas:
                     continue
-                modo_canal = request.form.get(f"modo_canal_{dni}") == "1"
+                # El Canal ahora se edita en vivo acá mismo (Davor,
+                # 2026-12-16: "que se haga por la misma MAC", no por Excel)
+                # -- antes modo_canal dependía de un <input hidden> fijado
+                # al cargar la página según el Canal que la persona YA
+                # tenía; ahora que el <select> de Canal es editable en la
+                # misma fila, modo_canal tiene que leerse del valor FINAL
+                # que el usuario dejó en ese select, no de un flag viejo.
+                canal_nuevo = (request.form.get(f"canal_{dni}") or "").strip().upper()
+                modo_canal = canal_nuevo == "MULTICANAL"
                 datos = {
                     "subcanal": (request.form.get(f"subcanal_{dni}") or "").strip(),
                     "rol": (request.form.get(f"rol_{dni}") or "").strip(),
                     "nombre": " ".join((request.form.get(f"nombre_{dni}") or "").split()).upper(),
+                    "canal": canal_nuevo,
                     "modo_canal": modo_canal,
                 }
                 if modo_canal:
@@ -1107,6 +1116,23 @@ def create_app():
                 if datos["rol"] and datos["rol"] != (persona.rol or ""):
                     registrar_cambio_rol(dim_session, dni, persona.rol, datos["rol"])
                     persona.rol = datos["rol"]
+                # Cambio de Canal (Davor, 2026-12-16) -- si deja de ser
+                # Multicanal, los overrides de Farmacia/AU (y cualquier
+                # resto de Tradicional) ya no significan nada: sin esto
+                # quedaban filas "huérfanas" en las tablas de override que
+                # un Excel re-subido tampoco limpiaba solo.
+                canal_anterior = (persona.canal or "").upper()
+                if datos["canal"] and datos["canal"] != canal_anterior:
+                    persona.canal = datos["canal"]
+                if canal_anterior == "MULTICANAL" and datos["canal"] and datos["canal"] != "MULTICANAL":
+                    dim_session.query(PersonaSupervisorCanal).filter(
+                        PersonaSupervisorCanal.dni == dni,
+                        PersonaSupervisorCanal.canal.in_(("FARMACIA", "AUTOSERVICIO", "TRADICIONAL")),
+                    ).delete(synchronize_session=False)
+                    dim_session.query(PersonaZonaCanal).filter(
+                        PersonaZonaCanal.dni == dni,
+                        PersonaZonaCanal.canal.in_(("FARMACIA", "AUTOSERVICIO", "TRADICIONAL")),
+                    ).delete(synchronize_session=False)
                 if datos["modo_canal"]:
                     persona.zona = datos["zona_tradicional"] or None
                     persona.supervisor_dni = datos["supervisor_tradicional"] or None

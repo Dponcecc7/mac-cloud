@@ -30,7 +30,7 @@ from dimension_models import (
 )
 from fact_models import ClasificacionDiaria
 from github_actions import disparar_workflow, estado_ultima_corrida
-from patron_recurrente import dnis_con_domingo, sin_acentos
+from patron_recurrente import canonizar_canal_dia, dnis_con_domingo, sin_acentos
 from permisos import requiere_analista_admin, requiere_pagina
 from scoping import CANALES_FILTRABLES, aplicar_filtros_extra, canonizar_canal, condicion_scope, overrides_supervisor_canal
 from sqlalchemy import func
@@ -1767,6 +1767,100 @@ def headcount_nuevo_submit():
         poll_workflow="exportar_dimensiones.yml" if titulo == "Headcount agregado" and ok_disparo else None,
         poll_siguiente="pipeline_completo.yml" if titulo == "Headcount agregado" and ok_disparo else None,
     )
+
+
+@bp.get("/horario/<dni>")
+@_analista_requerido
+def horario_editar_form(dni):
+    """Editar el Patrón Recurrente (horario semanal, día por día) de una
+    persona ACTIVA que ya existe -- Davor, 2026-12-16: "también el horario
+    día por día, sin Excel" (hasta acá, la única forma de cambiar qué días
+    trabaja qué canal y a qué hora era re-subiendo el Excel de Patrón en
+    "Cargar Headcount", o agregando un canal a un día que YA tenía horario
+    vía historial.agregar_canal_patron(), que no sirve si el horario nuevo
+    es distinto o si hay que sacar un canal de un día).
+
+    Reusa _datos_para_copiar() (ya construye el patrón en el mismo formato
+    que esta pantalla necesita) solo para precargar el formulario -- no
+    toca canal/zona/supervisor/región/etc acá, eso se edita en Personal."""
+    session = get_session()
+    try:
+        datos = _datos_para_copiar(session, dni.strip(), condicion_scope(Persona, current_user))
+    finally:
+        session.close()
+    if datos is None:
+        flash("No se encontró a esa persona activa en tu alcance.", "error")
+        return redirect(url_for("personal"))
+    # Hasta 2 turnos por día (Multicanal con 2 canales el mismo día, ej.
+    # Maritza) -- se agrupa acá en vez de en la plantilla porque Jinja no
+    # tiene una forma limpia de distinguir "primera fila de este día" de
+    # "segunda fila de este día" dentro de un solo loop.
+    patron_por_dia = {}
+    for fila in datos["patron"]:
+        patron_por_dia.setdefault(fila["dia"], []).append(fila)
+    return render_template(
+        "asistencia_horario_editar.html", usuario=current_user, activo="horario_editar",
+        dias_patron=DIAS_PATRON, datos=datos, patron_por_dia=patron_por_dia,
+    )
+
+
+@bp.post("/horario/<dni>")
+@_analista_requerido
+def horario_editar_submit(dni):
+    dni = dni.strip()
+    patron_dias = [
+        {
+            "dia_semana": dia,
+            "hora_entrada": _hora_form(request.form.get(f"entrada_{dia.lower()}{sufijo}", "").strip()),
+            "hora_salida": _hora_form(request.form.get(f"salida_{dia.lower()}{sufijo}", "").strip()),
+            "canal_dia": request.form.get(f"canal_{dia.lower()}{sufijo}", "").strip() or None,
+            "refrigerio": request.form.get(f"refrigerio_{dia.lower()}{sufijo}", "").strip() or None,
+        }
+        for dia in DIAS_PATRON
+        for sufijo in ("", "_2")
+    ]
+    session = get_session()
+    try:
+        query = session.query(Persona).filter(Persona.dni == dni, Persona.estado == "Activo")
+        cond_scope = condicion_scope(Persona, current_user)
+        if cond_scope is not None:
+            query = query.filter(cond_scope)
+        persona = query.first()
+        if not persona:
+            flash("No se encontró a esa persona activa en tu alcance.", "error")
+            return redirect(url_for("personal"))
+
+        # Reemplazo completo (igual que crear_persona_individual() con
+        # headcount nuevo) -- más simple y predecible que tratar de hacer
+        # un diff fila por fila contra lo que ya había, y esta pantalla
+        # siempre manda TODOS los días a la vez (los en blanco = no
+        # trabaja ese día, se borran si antes tenía algo ahí).
+        session.query(PatronRecurrente).filter_by(dni=dni).delete()
+        session.flush()
+        n_patron = 0
+        for fila in patron_dias:
+            if not fila["hora_entrada"] or not fila["hora_salida"]:
+                continue
+            session.add(PatronRecurrente(
+                dni=dni, dia_semana=sin_acentos(fila["dia_semana"]),
+                hora_entrada_prog=fila["hora_entrada"], hora_salida_prog=fila["hora_salida"],
+                canal_dia=canonizar_canal_dia(fila["canal_dia"] or persona.canal or ""),
+                refrigerio=fila["refrigerio"],
+            ))
+            n_patron += 1
+        session.commit()
+        nombre = persona.nombre_completo.title()
+        flash(f"Horario de {nombre} actualizado -- {n_patron} día(s) guardado(s).", "ok")
+
+        ok_disparo, _ = disparar_workflow("exportar_dimensiones.yml")
+        if not ok_disparo:
+            flash(
+                "No se pudo iniciar la actualización automática -- probá \"Actualizar ahora\" "
+                "desde el reporte diario en unos minutos.", "error",
+            )
+    finally:
+        session.close()
+    return redirect(url_for("reportes.ficha", dni=dni))
 
 
 @bp.get("/dar-de-baja")
